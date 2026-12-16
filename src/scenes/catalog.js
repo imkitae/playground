@@ -5,6 +5,17 @@
  */
 export const SCENE_CATALOG = [
   {
+    id: 'cinema-previs-vrm',
+    title: '05. 프리비즈 연출 & 연기 6컷 (VRM)',
+    subtitle: '단순 박스 프리비즈 세트에서 걷기·점프·액션·망원 클로즈업·벤치 착석·손인사 6종 애니메이션과 카메라 워킹 시험',
+    duration: 12,
+    tags: ['previs', 'camera-work', 'acting', 'vrm-1.0'],
+    accent: '#f59e0b',
+    weight: 'VRM 10MB',
+    badge: 'NEW',
+    loader: () => import('./05-cinema-previs-vrm.js'),
+  },
+  {
     id: 'video-mocap-vrm',
     title: '07. Video → VRM 모션 캡처',
     subtitle: '샘플 MP4 영상(또는 내 영상·웹캠)의 동작을 MediaPipe로 추적해 VRM 캐릭터가 실시간으로 따라합니다.',
@@ -12,7 +23,6 @@ export const SCENE_CATALOG = [
     tags: ['mocap', 'mediapipe', 'vrm-1.0', 'video'],
     accent: '#22d3ee',
     weight: 'VRM 10MB + AI',
-    badge: 'NEW',
     loader: () => import('./07-video-mocap-vrm.js'),
   },
   {
@@ -24,16 +34,6 @@ export const SCENE_CATALOG = [
     accent: '#a855f7',
     weight: 'VRM 10MB',
     loader: () => import('./06-vrm-anime-skit.js'),
-  },
-  {
-    id: 'last-dumpling',
-    title: '05. 마지막 만두 (CN × Anime 꽁트)',
-    subtitle: '커스텀 툰/하프톤 셰이더 · 법선 잉크 아웃라인 · 스미어/임팩트프레임 9초 단편',
-    duration: 9,
-    tags: ['toon-shader', 'anime-fx', 'comedy'],
-    accent: '#ff4d6d',
-    weight: '경량',
-    loader: () => import('./05-last-dumpling.js'),
   },
   {
     id: 'neon-tunnel',
