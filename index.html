@@ -9,7 +9,8 @@
     {
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
+        "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"
       }
     }
   </script>
@@ -31,6 +32,19 @@
           <span class="count-pill" id="scene-count">0</span>
         </div>
         <div class="scene-list" id="scene-list"></div>
+      </section>
+
+      <section class="section export-panel" id="vrm-panel" hidden>
+        <div class="section-header">
+          <span>VRM CHARACTER</span>
+        </div>
+        <label class="btn" style="background: var(--panel-2); color: var(--text); border: 1px solid var(--border); cursor: pointer;">
+          <span>내 .vrm 캐릭터 불러오기</span>
+          <input type="file" id="vrm-file-input" accept=".vrm" hidden />
+        </label>
+        <p class="hint" id="vrm-status">
+          VRoid Studio / BOOTH .vrm 파일을 선택하면 현재 연출에 바로 적용됩니다.
+        </p>
       </section>
 
       <section class="section export-panel">

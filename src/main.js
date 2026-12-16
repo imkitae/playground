@@ -27,6 +27,9 @@ const recordLabel = document.getElementById('record-label');
 const recordStatus = document.getElementById('record-status');
 const recIndicator = document.getElementById('rec-indicator');
 const recTimer = document.getElementById('rec-timer');
+const vrmPanel = document.getElementById('vrm-panel');
+const vrmFileInput = document.getElementById('vrm-file-input');
+const vrmStatus = document.getElementById('vrm-status');
 
 const renderer = new THREE.WebGLRenderer({
   canvas,
@@ -35,7 +38,7 @@ const renderer = new THREE.WebGLRenderer({
   preserveDrawingBuffer: true,
 });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.12;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const recorder = new ShortsRecorder(canvas);
@@ -137,7 +140,14 @@ function loadScene(id) {
     renderer,
     width: state.width,
     height: state.height,
+    onStatus: (msg) => {
+      if (vrmStatus && msg) vrmStatus.textContent = msg;
+    },
   });
+
+  if (vrmPanel) {
+    vrmPanel.hidden = typeof state.activeInstance?.loadCustomVrm !== 'function';
+  }
 
   activeTitleEl.textContent = spec.title;
   activeSubtitleEl.textContent = spec.subtitle;
@@ -151,6 +161,16 @@ function loadScene(id) {
   }
 
   updateTransportUI();
+}
+
+if (vrmFileInput) {
+  vrmFileInput.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !state.activeInstance?.loadCustomVrm) return;
+    const blobUrl = URL.createObjectURL(file);
+    vrmStatus.textContent = `로딩 중: ${file.name}...`;
+    state.activeInstance.loadCustomVrm(blobUrl, file.name);
+  });
 }
 
 function updateTransportUI() {
