@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Three.js Shorts Studio — Playground</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="app" id="app">
+    <aside class="sidebar" id="sidebar">
+      <header class="brand">
+        <div class="brand-badge">9:16</div>
+        <div>
+          <h1>Shorts Studio</h1>
+          <p>Three.js Video Lab</p>
+        </div>
+      </header>
+
+      <section class="section">
+        <div class="section-header">
+          <span>EXPERIMENTS</span>
+          <span class="count-pill" id="scene-count">0</span>
+        </div>
+        <div class="scene-list" id="scene-list"></div>
+      </section>
+
+      <section class="section export-panel">
+        <div class="section-header">
+          <span>CAPTURE &amp; EXPORT</span>
+        </div>
+        <div class="control-row">
+          <label for="resolution-select">해상도</label>
+          <select id="resolution-select">
+            <option value="1080x1920">1080 × 1920 (Full HD)</option>
+            <option value="720x1280" selected>720 × 1280 (HD)</option>
+            <option value="540x960">540 × 960 (Fast)</option>
+          </select>
+        </div>
+        <div class="control-row">
+          <label for="fps-select">프레임</label>
+          <select id="fps-select">
+            <option value="60" selected>60 FPS</option>
+            <option value="30">30 FPS</option>
+          </select>
+        </div>
+        <button class="btn btn-record" id="btn-record-loop">
+          <span class="rec-dot"></span>
+          <span id="record-label">1루프 WebM 녹화</span>
+        </button>
+        <p class="hint" id="record-status">
+          선택한 씬을 0초부터 끝까지 9:16 WebM 영상으로 저장합니다.
+        </p>
+      </section>
+
+      <footer class="sidebar-footer">
+        <span class="hint">단축키: Space 재생 · R 리셋 · H 집중모드</span>
+      </footer>
+    </aside>
+
+    <main class="workspace">
+      <div class="topbar">
+        <div class="scene-meta">
+          <button class="icon-btn mobile-menu-btn" id="btn-toggle-sidebar" title="목록 열기/닫기">☰</button>
+          <div>
+            <h2 id="active-title">Loading...</h2>
+            <p id="active-subtitle"></p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button class="chip-btn" id="btn-safezone" title="YouTube Shorts UI 안전 영역 가이드">
+            Shorts 가이드
+          </button>
+          <button class="chip-btn" id="btn-zen" title="UI 숨기기 (H)">
+            집중 모드
+          </button>
+          <span class="fps-badge" id="fps-meter">-- FPS</span>
+        </div>
+      </div>
+
+      <div class="stage-wrap">
+        <div class="phone-frame" id="phone-frame">
+          <canvas id="stage-canvas"></canvas>
+
+          <!-- YouTube Shorts Safe-Zone Overlay -->
+          <div class="safezone-overlay" id="safezone-overlay" aria-hidden="true">
+            <div class="sz-top">
+              <span class="sz-pill">Shorts</span>
+              <span class="sz-pill">🔍 ⋮</span>
+            </div>
+            <div class="sz-right">
+              <div class="sz-icon">👍<span>12K</span></div>
+              <div class="sz-icon">💬<span>418</span></div>
+              <div class="sz-icon">↗<span>공유</span></div>
+              <div class="sz-icon">🎵</div>
+            </div>
+            <div class="sz-bottom">
+              <div class="sz-channel">@imkitae · 구독</div>
+              <div class="sz-caption">Three.js Shorts 실험 영상 #threejs #shorts</div>
+            </div>
+          </div>
+
+          <div class="rec-indicator" id="rec-indicator" hidden>
+            <span class="rec-dot pulse"></span>
+            <span id="rec-timer">REC 00:00</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="transport">
+        <button class="icon-btn" id="btn-play" title="재생 / 일시정지 (Space)">⏸</button>
+        <button class="icon-btn" id="btn-restart" title="처음부터 (R)">↺</button>
+        <div class="timeline-wrap">
+          <input type="range" id="timeline" min="0" max="1000" value="0" step="1" />
+        </div>
+        <span class="timecode" id="timecode">00:00.0 / 00:12.0</span>
+        <button class="chip-btn active" id="btn-loop" title="반복 재생">루프</button>
+      </div>
+    </main>
+
+    <button class="zen-exit-btn" id="btn-exit-zen" hidden>UI 다시 표시 (H)</button>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
