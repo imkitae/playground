@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Three.js Shorts Studio — Playground</title>
   <link rel="stylesheet" href="./styles.css" />
   <script type="importmap">
@@ -16,14 +16,38 @@
   </script>
 </head>
 <body>
-  <div class="app" id="app">
+  <!-- 1. Lightweight Portal Home (Zero WebGL / Zero heavy assets on initial entry) -->
+  <div class="portal" id="portal-view">
+    <div class="portal-inner">
+      <header class="portal-hero">
+        <div class="brand">
+          <div class="brand-badge">9:16</div>
+          <div>
+            <h1>Three.js Shorts Studio</h1>
+            <p>YouTube Shorts용 3D · 툰 셰이더 · VRM 모션캡처 실험실</p>
+          </div>
+        </div>
+        <p class="portal-note">
+          원하는 실험을 선택할 때만 Three.js / VRM / AI 모델을 지연 로드합니다.
+        </p>
+      </header>
+
+      <div class="portal-grid" id="portal-grid"></div>
+    </div>
+  </div>
+
+  <!-- 2. Studio Player View (Mounted on demand) -->
+  <div class="app" id="player-view" hidden>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
     <aside class="sidebar" id="sidebar">
       <header class="brand">
         <div class="brand-badge">9:16</div>
-        <div>
+        <div style="flex:1; min-width:0;">
           <h1>Shorts Studio</h1>
           <p>Three.js Video Lab</p>
         </div>
+        <button class="icon-btn mobile-close-btn" id="btn-close-sidebar" title="닫기">✕</button>
       </header>
 
       <section class="section">
@@ -34,11 +58,29 @@
         <div class="scene-list" id="scene-list"></div>
       </section>
 
+      <section class="section export-panel" id="mocap-panel" hidden>
+        <div class="section-header">
+          <span>VIDEO MOTION CAPTURE</span>
+        </div>
+        <label class="btn btn-secondary">
+          <span>내 영상 불러오기 (.mp4/.webm)</span>
+          <input type="file" id="mocap-video-input" accept="video/*" hidden />
+        </label>
+        <div class="btn-row">
+          <button class="btn btn-secondary" id="btn-mocap-sample">샘플 영상</button>
+          <button class="btn btn-secondary" id="btn-mocap-webcam">웹캠</button>
+        </div>
+        <button class="btn btn-secondary" id="btn-toggle-pip">참고 영상(PiP) 숨기기</button>
+        <p class="hint" id="mocap-status">
+          샘플 영상의 관절을 추적해 VRM 캐릭터에 실시간 적용합니다.
+        </p>
+      </section>
+
       <section class="section export-panel" id="vrm-panel" hidden>
         <div class="section-header">
           <span>VRM CHARACTER</span>
         </div>
-        <label class="btn" style="background: var(--panel-2); color: var(--text); border: 1px solid var(--border); cursor: pointer;">
+        <label class="btn btn-secondary">
           <span>내 .vrm 캐릭터 불러오기</span>
           <input type="file" id="vrm-file-input" accept=".vrm" hidden />
         </label>
@@ -83,26 +125,40 @@
     <main class="workspace">
       <div class="topbar">
         <div class="scene-meta">
-          <button class="icon-btn mobile-menu-btn" id="btn-toggle-sidebar" title="목록 열기/닫기">☰</button>
-          <div>
+          <button class="icon-btn" id="btn-home" title="대문으로 돌아가기">←</button>
+          <button class="icon-btn mobile-menu-btn" id="btn-toggle-sidebar" title="설정 및 목록">☰</button>
+          <div class="meta-text">
             <h2 id="active-title">Loading...</h2>
             <p id="active-subtitle"></p>
           </div>
         </div>
         <div class="topbar-actions">
           <button class="chip-btn" id="btn-safezone" title="YouTube Shorts UI 안전 영역 가이드">
-            Shorts 가이드
+            가이드
           </button>
-          <button class="chip-btn" id="btn-zen" title="UI 숨기기 (H)">
-            집중 모드
+          <button class="chip-btn hide-xs" id="btn-zen" title="UI 숨기기 (H)">
+            집중
           </button>
           <span class="fps-badge" id="fps-meter">-- FPS</span>
         </div>
       </div>
 
-      <div class="stage-wrap">
+      <div class="stage-wrap" id="stage-wrap">
         <div class="phone-frame" id="phone-frame">
           <canvas id="stage-canvas"></canvas>
+
+          <!-- Loading indicator while lazy module / VRM initializes -->
+          <div class="stage-loader" id="stage-loader" hidden>
+            <div class="spinner"></div>
+            <span id="stage-loader-text">씬 불러오는 중...</span>
+          </div>
+
+          <!-- Picture-in-Picture Reference Video + Skeleton Overlay (for MoCap scene) -->
+          <div class="pip-box" id="pip-box" hidden>
+            <video id="pip-video" autoplay muted loop playsinline crossorigin="anonymous"></video>
+            <canvas id="pip-canvas" width="240" height="135"></canvas>
+            <span class="pip-badge">SOURCE</span>
+          </div>
 
           <!-- YouTube Shorts Safe-Zone Overlay -->
           <div class="safezone-overlay" id="safezone-overlay" aria-hidden="true">
@@ -135,8 +191,8 @@
         <div class="timeline-wrap">
           <input type="range" id="timeline" min="0" max="1000" value="0" step="1" />
         </div>
-        <span class="timecode" id="timecode">00:00.0 / 00:12.0</span>
-        <button class="chip-btn active" id="btn-loop" title="반복 재생">루프</button>
+        <span class="timecode" id="timecode">00:00.0 / 00:08.0</span>
+        <button class="chip-btn active hide-xs" id="btn-loop" title="반복 재생">루프</button>
       </div>
     </main>
 

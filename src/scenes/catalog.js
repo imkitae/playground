@@ -1,0 +1,78 @@
+/**
+ * Lightweight scene metadata catalog (NO Three.js / VRM imports here!).
+ * Keeps the initial portal landing page ultra-fast.
+ * Actual scene modules are dynamically imported only when selected.
+ */
+export const SCENE_CATALOG = [
+  {
+    id: 'video-mocap-vrm',
+    title: '07. Video → VRM 모션 캡처',
+    subtitle: '샘플 MP4 영상(또는 내 영상·웹캠)의 동작을 MediaPipe로 추적해 VRM 캐릭터가 실시간으로 따라합니다.',
+    duration: 8,
+    tags: ['mocap', 'mediapipe', 'vrm-1.0', 'video'],
+    accent: '#22d3ee',
+    weight: 'VRM 10MB + AI',
+    badge: 'NEW',
+    loader: () => import('./07-video-mocap-vrm.js'),
+  },
+  {
+    id: 'vrm-anime-skit',
+    title: '06. 새벽 3시 다이어트 (VRM 1.0)',
+    subtitle: '실제 리깅 VRM 캐릭터 · 표정 블렌드쉐입 · SpringBone 물리 · 블룸 연출 9초 꽁트',
+    duration: 9,
+    tags: ['vrm-1.0', 'rigged', 'bloom', 'comedy'],
+    accent: '#a855f7',
+    weight: 'VRM 10MB',
+    loader: () => import('./06-vrm-anime-skit.js'),
+  },
+  {
+    id: 'last-dumpling',
+    title: '05. 마지막 만두 (CN × Anime 꽁트)',
+    subtitle: '커스텀 툰/하프톤 셰이더 · 법선 잉크 아웃라인 · 스미어/임팩트프레임 9초 단편',
+    duration: 9,
+    tags: ['toon-shader', 'anime-fx', 'comedy'],
+    accent: '#ff4d6d',
+    weight: '경량',
+    loader: () => import('./05-last-dumpling.js'),
+  },
+  {
+    id: 'neon-tunnel',
+    title: '01. Cyber Warp Tunnel',
+    subtitle: '네온 옥타곤 터널과 고속 스타필드 워프 루프',
+    duration: 12,
+    tags: ['neon', 'loop', 'sci-fi'],
+    accent: '#38bdf8',
+    weight: '경량',
+    loader: () => import('./01-neon-tunnel.js'),
+  },
+  {
+    id: 'kinetic-waves',
+    title: '02. Harmonic Ribbon Matrix',
+    subtitle: '수직으로 흐르는 키네틱 큐브의 하모닉 파동',
+    duration: 12,
+    tags: ['kinetic', 'instanced', 'minimal'],
+    accent: '#c084fc',
+    weight: '경량',
+    loader: () => import('./02-kinetic-waves.js'),
+  },
+  {
+    id: 'crystal-monolith',
+    title: '03. Floating Prism Monolith',
+    subtitle: '공중에 부유하는 크리스탈 모노리스와 황금 궤도 링',
+    duration: 12,
+    tags: ['aesthetic', 'gold', 'sculpture'],
+    accent: '#fbbf24',
+    weight: '경량',
+    loader: () => import('./03-crystal-monolith.js'),
+  },
+  {
+    id: 'celestial-pendulum',
+    title: '04. Celestial Wave Pendulum',
+    subtitle: '28개 발광 구체가 만드는 위상차 하모닉 진자 루프',
+    duration: 15,
+    tags: ['physics', 'hypnotic', 'satisfying'],
+    accent: '#34d399',
+    weight: '경량',
+    loader: () => import('./04-celestial-pendulum.js'),
+  },
+];
