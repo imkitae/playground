@@ -1,3 +1,4 @@
+import lastDumpling from './05-last-dumpling.js';
 import neonTunnel from './01-neon-tunnel.js';
 import kineticWaves from './02-kinetic-waves.js';
 import crystalMonolith from './03-crystal-monolith.js';
@@ -8,6 +9,7 @@ import celestialPendulum from './04-celestial-pendulum.js';
  * Each scene module exports: { id, title, subtitle, duration, tags, accent, create }
  */
 export const SCENES = [
+  lastDumpling,
   neonTunnel,
   kineticWaves,
   crystalMonolith,
