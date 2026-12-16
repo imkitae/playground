@@ -5,15 +5,15 @@
  */
 export const SCENE_CATALOG = [
   {
-    id: 'cinema-previs-vrm',
-    title: '05. 프리비즈 연출 & 연기 6컷 (VRM)',
-    subtitle: '단순 박스 프리비즈 세트에서 걷기·점프·액션·망원 클로즈업·벤치 착석·손인사 6종 애니메이션과 카메라 워킹 시험',
-    duration: 12,
-    tags: ['previs', 'camera-work', 'acting', 'vrm-1.0'],
-    accent: '#f59e0b',
-    weight: 'VRM 10MB',
+    id: 'three-actor-skit',
+    title: '08. 출입금지 구역의 삼바 (3인 모캡)',
+    subtitle: '공개 모캡/키프레임 3종(RobotExpressive · Xbot · Michelle)이 서로 상호작용하는 9.5초 프리비즈 꽁트',
+    duration: 9.5,
+    tags: ['mocap', '3-actors', 'previs', 'comedy'],
+    accent: '#10b981',
+    weight: 'GLB 6.3MB',
     badge: 'NEW',
-    loader: () => import('./05-cinema-previs-vrm.js?v=20261217-3'),
+    loader: () => import('./08-three-actor-skit.js?v=20261217-4'),
   },
   {
     id: 'video-mocap-vrm',
@@ -23,7 +23,17 @@ export const SCENE_CATALOG = [
     tags: ['mocap', 'mediapipe', 'vrm-1.0', 'video'],
     accent: '#22d3ee',
     weight: 'VRM 10MB + AI',
-    loader: () => import('./07-video-mocap-vrm.js'),
+    loader: () => import('./07-video-mocap-vrm.js?v=20261217-4'),
+  },
+  {
+    id: 'cinema-previs-vrm',
+    title: '05. 프리비즈 연출 & 연기 6컷 (VRM)',
+    subtitle: '단순 박스 프리비즈 세트에서 걷기·점프·액션·망원 클로즈업·벤치 착석·손인사 6종 카메라 워킹 시험',
+    duration: 12,
+    tags: ['previs', 'camera-work', 'vrm-1.0'],
+    accent: '#f59e0b',
+    weight: 'VRM 10MB',
+    loader: () => import('./05-cinema-previs-vrm.js?v=20261217-4'),
   },
   {
     id: 'vrm-anime-skit',
@@ -33,7 +43,7 @@ export const SCENE_CATALOG = [
     tags: ['vrm-1.0', 'rigged', 'bloom', 'comedy'],
     accent: '#a855f7',
     weight: 'VRM 10MB',
-    loader: () => import('./06-vrm-anime-skit.js'),
+    loader: () => import('./06-vrm-anime-skit.js?v=20261217-4'),
   },
   {
     id: 'neon-tunnel',
