@@ -13,7 +13,7 @@ export const SCENE_CATALOG = [
     accent: '#f59e0b',
     weight: 'VRM 10MB',
     badge: 'NEW',
-    loader: () => import('./05-cinema-previs-vrm.js'),
+    loader: () => import('./05-cinema-previs-vrm.js?v=20261217-3'),
   },
   {
     id: 'video-mocap-vrm',
