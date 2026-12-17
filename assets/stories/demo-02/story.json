@@ -2,11 +2,11 @@
   "schemaVersion": "1.0",
   "meta": {
     "id": "demo-02",
-    "title": "월요일 지각 확정? (EP.2 story.json 전용)",
+    "title": "월요일 지각 확정? (EP.2 Night Neon)",
     "aspect": "9:16",
     "fps": 60,
     "totalDuration": 19.63,
-    "mood": "golden_hour"
+    "mood": "night_neon"
   },
   "assets": {
     "actors": [
@@ -45,7 +45,7 @@
       "visibleLayers": ["sky_bg"],
       "visibleProps": ["vending"],
       "actors": [
-        { "actorId": "hero", "slot": "right", "facing": "camera", "motionClip": "shocked", "expression": "surprised" },
+        { "actorId": "hero", "slot": "right", "facing": "camera", "motionClip": "sneak_pose", "expression": "surprised" },
         { "actorId": "bot", "slot": "left", "facing": "partner", "motionClip": "Running", "expression": "surprised" }
       ],
       "dialogue": {
@@ -71,7 +71,7 @@
       "visibleLayers": ["sky_bg"],
       "visibleProps": ["vending"],
       "actors": [
-        { "actorId": "hero", "slot": "right", "facing": "camera", "motionClip": "emphatic", "expression": "angry" },
+        { "actorId": "hero", "slot": "right", "facing": "camera", "motionClip": "headShake", "expression": "angry" },
         { "actorId": "bot", "slot": "left", "facing": "partner", "motionClip": "No", "expression": "angry" }
       ],
       "dialogue": {
@@ -97,7 +97,7 @@
       "visibleLayers": ["sky_bg"],
       "visibleProps": ["vending"],
       "actors": [
-        { "actorId": "hero", "slot": "center", "facing": "camera", "motionClip": "confident", "expression": "sad" },
+        { "actorId": "hero", "slot": "center", "facing": "camera", "motionClip": "sad_pose", "expression": "sad" },
         { "actorId": "bot", "slot": "far_left", "facing": "partner", "motionClip": "ThumbsUp", "expression": "neutral" }
       ],
       "dialogue": {
@@ -123,7 +123,7 @@
       "visibleLayers": ["sky_bg"],
       "visibleProps": ["vending"],
       "actors": [
-        { "actorId": "hero", "slot": "center", "facing": "camera", "motionClip": "cheer", "expression": "happy" },
+        { "actorId": "hero", "slot": "center", "facing": "camera", "motionClip": "agree", "expression": "happy" },
         { "actorId": "bot", "slot": "right", "facing": "camera", "motionClip": "Dance", "expression": "happy" }
       ],
       "dialogue": {

@@ -7,13 +7,13 @@ export const SCENE_CATALOG = [
   {
     id: 'story-player',
     title: '10. StoryPlayer (story.json 구동 공용 플레이어)',
-    subtitle: 'story.json 하나만 읽어 샷 문법(WS/MS/CU/LOW)·재사용 모션·5모음 립싱크·자막·SFX·Ghost Overlay를 자동 재생',
-    duration: 14.9,
-    tags: ['story.json', 'stage-1', 'pipeline', 'hybrid-anim', 'shorts'],
+    subtitle: '모듈형 파이프라인: Mixamo→VRM 리타게팅 크로스페이드 · 무드 조명 5종 · MSAA EffectComposer 블룸/비네트 · 5모음 립싱크',
+    duration: 19.63,
+    tags: ['story.json', 'pipeline', 'retargeting', 'postfx', 'mood-lighting'],
     accent: '#10b981',
     weight: 'JSON + VRM + GLB',
-    badge: 'NEW',
-    loader: () => import('./10-storyboard-player.js?v=20261217-21'),
+    badge: 'v2',
+    loader: () => import('./10-storyboard-player.js?v=20261217-22'),
   },
   {
     id: 'poc-anim-control',
