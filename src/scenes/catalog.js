@@ -5,6 +5,17 @@
  */
 export const SCENE_CATALOG = [
   {
+    id: 'poc-shorts',
+    title: 'POC-1. 2.5D 노을 옥상 + VRM 융합 검증',
+    subtitle: '나노바나나3 9:16 배경/전경 투명 레이어 + VRM 1.0 캐릭터 색온도·림라이트·패럴랙스 한계각(±5°/±11°/±18°) 실측',
+    duration: 10,
+    tags: ['poc-1', '2.5d-layers', 'vrm-1.0', 'parallax'],
+    accent: '#fb923c',
+    weight: 'VRM + 2.5D WebP',
+    badge: 'POC-1',
+    loader: () => import('./poc-shorts.js?v=20261217-6'),
+  },
+  {
     id: 'audio-lipsync-vrm',
     title: '09. 음성 실시간 립싱크 (VRM 1.0)',
     subtitle: '한국어 데모 음성·내 MP3/WAV·마이크 소리를 FFT 포먼트 분석해 아·이·우·에·오 5모음 입 모양을 실시간 동기화',
@@ -12,8 +23,7 @@ export const SCENE_CATALOG = [
     tags: ['lipsync', 'web-audio', 'vrm-1.0', 'voice'],
     accent: '#ec4899',
     weight: 'VRM 10MB + MP3',
-    badge: 'NEW',
-    loader: () => import('./09-audio-lipsync-vrm.js?v=20261217-5'),
+    loader: () => import('./09-audio-lipsync-vrm.js?v=20261217-6'),
   },
   {
     id: 'three-actor-skit',
