@@ -1,0 +1,142 @@
+{
+  "schemaVersion": "1.0",
+  "meta": {
+    "id": "demo-02",
+    "title": "월요일 지각 확정? (EP.2 story.json 전용)",
+    "aspect": "9:16",
+    "fps": 60,
+    "totalDuration": 19.63,
+    "mood": "golden_hour"
+  },
+  "assets": {
+    "actors": [
+      { "id": "hero", "kind": "vrm", "src": "./assets/models/vrm-hero.vrm", "scale": 1.0 },
+      { "id": "bot", "kind": "glb", "src": "./assets/models/RobotExpressive.glb", "scale": 1.0 }
+    ],
+    "layers": [
+      { "id": "sky_bg", "kind": "sky_cylinder", "src": "./assets/poc/poc-sky-horizon.webp" }
+    ],
+    "props": [
+      { "id": "vending", "kind": "billboard", "src": "./assets/poc/poc-prop-vending.webp", "scale": 1.0 }
+    ],
+    "storyboards": [
+      { "id": "sb_01", "src": "./assets/poc/poc5-sb-cut1.webp" },
+      { "id": "sb_02", "src": "./assets/poc/poc5-sb-cut3.webp" },
+      { "id": "sb_03", "src": "./assets/poc/poc5-sb-cut2.webp" },
+      { "id": "sb_04", "src": "./assets/poc/poc5-sb-cut4.webp" }
+    ],
+    "audio": [
+      { "id": "voice_main", "src": "./assets/stories/demo-02/voice.mp3" },
+      { "id": "sfx_pop", "src": "procedural:pop" },
+      { "id": "sfx_shock", "src": "procedural:shock" },
+      { "id": "sfx_bloop", "src": "procedural:bloop" },
+      { "id": "sfx_chime", "src": "procedural:chime" }
+    ]
+  },
+  "shots": [
+    {
+      "id": "shot_01",
+      "start": 0.0,
+      "duration": 5.10,
+      "storyboardId": "sb_01",
+      "shotType": "HIGH",
+      "cameraMove": "shake",
+      "transition": "cut",
+      "visibleLayers": ["sky_bg"],
+      "visibleProps": ["vending"],
+      "actors": [
+        { "actorId": "hero", "slot": "right", "facing": "camera", "motionClip": "shocked", "expression": "surprised" },
+        { "actorId": "bot", "slot": "left", "facing": "partner", "motionClip": "Running", "expression": "surprised" }
+      ],
+      "dialogue": {
+        "actorId": "hero",
+        "audioId": "voice_main",
+        "text": "어, 잠깐! 지금 몇 시야? 9시 5분이라고?!",
+        "highlight": ["9시 5분이라고?!"],
+        "emotion": "shock",
+        "accent": "#facc15"
+      },
+      "sfx": [
+        { "audioId": "sfx_shock", "at": 0.15, "volume": 0.85 }
+      ]
+    },
+    {
+      "id": "shot_02",
+      "start": 5.10,
+      "duration": 4.40,
+      "storyboardId": "sb_02",
+      "shotType": "CU",
+      "cameraMove": "zoom_punch",
+      "transition": "whip",
+      "visibleLayers": ["sky_bg"],
+      "visibleProps": ["vending"],
+      "actors": [
+        { "actorId": "hero", "slot": "right", "facing": "camera", "motionClip": "emphatic", "expression": "angry" },
+        { "actorId": "bot", "slot": "left", "facing": "partner", "motionClip": "No", "expression": "angry" }
+      ],
+      "dialogue": {
+        "actorId": "hero",
+        "audioId": "voice_main",
+        "text": "아니, 내 알람 분명히 6개 맞췄단 말이야!",
+        "highlight": ["6개 맞췄단 말이야!"],
+        "emotion": "emphatic",
+        "accent": "#fb7185"
+      },
+      "sfx": [
+        { "audioId": "sfx_pop", "at": 0.08, "volume": 0.8 }
+      ]
+    },
+    {
+      "id": "shot_03",
+      "start": 9.50,
+      "duration": 5.60,
+      "storyboardId": "sb_03",
+      "shotType": "OTS",
+      "cameraMove": "push_in",
+      "transition": "cut",
+      "visibleLayers": ["sky_bg"],
+      "visibleProps": ["vending"],
+      "actors": [
+        { "actorId": "hero", "slot": "center", "facing": "camera", "motionClip": "confident", "expression": "sad" },
+        { "actorId": "bot", "slot": "far_left", "facing": "partner", "motionClip": "ThumbsUp", "expression": "neutral" }
+      ],
+      "dialogue": {
+        "actorId": "hero",
+        "audioId": "voice_main",
+        "text": "아, 무음 모드였네... 오늘도 지각 확정이잖아!",
+        "highlight": ["무음 모드였네...", "지각 확정"],
+        "emotion": "pleading",
+        "accent": "#c084fc"
+      },
+      "sfx": [
+        { "audioId": "sfx_bloop", "at": 0.12, "volume": 0.75 }
+      ]
+    },
+    {
+      "id": "shot_04",
+      "start": 15.10,
+      "duration": 4.53,
+      "storyboardId": "sb_04",
+      "shotType": "LOW",
+      "cameraMove": "pull_out",
+      "transition": "cut",
+      "visibleLayers": ["sky_bg"],
+      "visibleProps": ["vending"],
+      "actors": [
+        { "actorId": "hero", "slot": "center", "facing": "camera", "motionClip": "cheer", "expression": "happy" },
+        { "actorId": "bot", "slot": "right", "facing": "camera", "motionClip": "Dance", "expression": "happy" }
+      ],
+      "dialogue": {
+        "actorId": "hero",
+        "audioId": "voice_main",
+        "text": "에라 모르겠다! 일단 아이스 아메리카노부터 마시자!",
+        "highlight": ["아이스 아메리카노"],
+        "emotion": "cheer",
+        "accent": "#38bdf8"
+      },
+      "sfx": [
+        { "audioId": "sfx_chime", "at": 0.15, "volume": 0.85 }
+      ]
+    }
+  ]
+}

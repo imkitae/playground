@@ -3,7 +3,10 @@ import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { validateStoryManifest } from '../pipeline/story-schema.js?v=20261217-21';
 import { compileStoryTimeline, evaluateCameraAt } from '../pipeline/shot-compiler.js?v=20261217-21';
 
-const DEFAULT_STORY_URL = './assets/stories/demo-01/story.json?v=20261217-21';
+const BUILTIN_STORIES = [
+  { id: 'demo-02', label: 'EP.2 지각위기', url: './assets/stories/demo-02/story.json?v=20261217-21' },
+  { id: 'demo-01', label: 'EP.1 다이어트', url: './assets/stories/demo-01/story.json?v=20261217-21' },
+];
 const FLOOR_Y = 0;
 
 // Exact speech-synced caption segments for the demo-01 voice track
@@ -303,15 +306,100 @@ export default {
           }
         });
       } else if (compiledShot?.dialogue?.text) {
-        cctx.font = '700 66px "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
+        // Generic auto-wrapped, char-by-char animated + highlighted Shorts caption for ANY story.json!
+        const dlg = compiledShot.dialogue;
+        const rawText = dlg.text.trim();
+        const highlights = Array.isArray(dlg.highlight) ? dlg.highlight : (dlg.highlight ? [dlg.highlight] : []);
+        const emotion = dlg.emotion || 'confident';
+        const accent = dlg.accent || '#facc15';
+
+        const words = rawText.split(/\s+/);
+        const lines = [];
+        let cur = '';
+        for (const wd of words) {
+          const cand = cur ? `${cur} ${wd}` : wd;
+          if (cur && cand.length > 14 && lines.length === 0) {
+            lines.push(cur);
+            cur = wd;
+          } else {
+            cur = cand;
+          }
+        }
+        if (cur) lines.push(cur);
+
+        const fontSize = lines.length > 1 ? 66 : 76;
+        cctx.font = `700 ${fontSize}px "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`;
         cctx.textAlign = 'center';
         cctx.textBaseline = 'middle';
         cctx.lineJoin = 'round';
-        cctx.lineWidth = 9;
-        cctx.strokeStyle = 'rgba(10,12,22,0.88)';
-        cctx.strokeText(compiledShot.dialogue.text, w / 2, h / 2);
-        cctx.fillStyle = compiledShot.dialogue.accent || '#ffffff';
-        cctx.fillText(compiledShot.dialogue.text, w / 2, h / 2);
+        const lineH = fontSize * 1.3;
+        const startY = h / 2 - ((lines.length - 1) * lineH) / 2;
+
+        const allChars = lines.reduce((n, l) => n + Array.from(l).filter((ch) => ch !== ' ').length, 0);
+        const revealSpan = Math.max(0.4, compiledShot.duration * 0.72);
+        let spokenIdx = 0;
+        let gIdx = 0;
+
+        lines.forEach((lineStr, lineIdx) => {
+          const chars = Array.from(lineStr);
+          const hiMask = new Array(chars.length).fill(false);
+          for (const kw of highlights) {
+            let pos = lineStr.indexOf(kw);
+            while (pos >= 0) {
+              for (let k = pos; k < pos + kw.length; k++) hiMask[k] = true;
+              pos = lineStr.indexOf(kw, pos + kw.length);
+            }
+          }
+          const entries = chars.map((ch, idx) => {
+            const revealAt = compiledShot.start + (spokenIdx / Math.max(1, allChars)) * revealSpan;
+            if (ch !== ' ') spokenIdx++;
+            return { ch, cw: cctx.measureText(ch).width, revealAt, isHi: hiMask[idx], gIdx: gIdx++ };
+          });
+          const totalW = entries.reduce((acc, e) => acc + e.cw, 0);
+          let curX = w / 2 - totalW / 2;
+          const baseY = startY + lineIdx * lineH;
+
+          for (const e of entries) {
+            const cx = curX + e.cw / 2;
+            curX += e.cw;
+            if (e.ch === ' ') continue;
+            const age = activeT - e.revealAt;
+            if (age < 0) continue;
+            const pop = easeOutBack(Math.min(1, age / 0.13));
+            let scale = 0.25 + pop * 0.75;
+            let ox = 0;
+            let oy = (1 - Math.min(1, pop)) * 22;
+            let rot = 0;
+            if (emotion === 'shock') {
+              const amp = e.isHi ? 5.2 : 2.8;
+              ox += Math.sin(activeT * 54 + e.gIdx * 2.3) * amp;
+              oy += Math.cos(activeT * 47 + e.gIdx * 1.7) * amp;
+              rot = Math.sin(activeT * 38 + e.gIdx) * (e.isHi ? 0.07 : 0.03);
+              if (e.isHi) scale *= 1.08;
+            } else if (emotion === 'cheer') {
+              oy += -Math.abs(Math.sin(activeT * 9.5 - e.gIdx * 0.55)) * (e.isHi ? 11 : 5);
+              if (e.isHi) scale *= 1.08;
+            } else if (emotion === 'pleading') {
+              oy += Math.sin(activeT * 7.2 - e.gIdx * 0.65) * (e.isHi ? 7 : 4);
+            } else if (e.isHi) {
+              scale *= 1.07;
+            }
+            cctx.save();
+            cctx.translate(cx + ox, baseY + oy);
+            cctx.rotate(rot);
+            cctx.scale(scale, scale);
+            cctx.shadowColor = 'rgba(8,10,18,0.58)';
+            cctx.shadowBlur = 7;
+            cctx.shadowOffsetY = 3;
+            cctx.lineWidth = 9;
+            cctx.strokeStyle = 'rgba(10,12,22,0.88)';
+            cctx.strokeText(e.ch, 0, 0);
+            cctx.shadowColor = 'transparent';
+            cctx.fillStyle = e.isHi ? accent : '#ffffff';
+            cctx.fillText(e.ch, 0, 0);
+            cctx.restore();
+          }
+        });
       }
 
       capTex.needsUpdate = true;
@@ -814,6 +902,45 @@ export default {
       fontSize: '9.5px', lineHeight: '1.35', color: '#cbd5e1', whiteSpace: 'pre-wrap',
     });
 
+    const storyRowEl = document.createElement('div');
+    Object.assign(storyRowEl.style, { display: 'flex', gap: '4px', flexWrap: 'wrap', alignItems: 'center' });
+    const storyBtns = [];
+    let activeStoryId = new URLSearchParams(window.location.search).get('story') || 'demo-02';
+
+    function refreshStoryBtns() {
+      storyBtns.forEach(({ id, btn }) => {
+        const on = activeStoryId === id;
+        btn.style.background = on ? '#0ea5e9' : 'rgba(255,255,255,0.08)';
+        btn.style.borderColor = on ? '#7dd3fc' : 'rgba(255,255,255,0.22)';
+      });
+    }
+
+    async function loadStoryById(id) {
+      const item = BUILTIN_STORIES.find((s) => s.id === id) || BUILTIN_STORIES[0];
+      activeStoryId = item.id;
+      refreshStoryBtns();
+      audioEl.pause();
+      onAudioPlayState?.(false);
+      firedSfx.clear();
+      lockedShotIdx = -1;
+      lastShotId = null;
+      try {
+        const res = await fetch(item.url);
+        const data = await res.json();
+        if (!isDisposed) applyStoryManifest(data, `${item.id}/story.json`);
+      } catch (err) {
+        onStatus?.(`story.json 로드 실패: ${err.message}`);
+      }
+    }
+
+    for (const s of BUILTIN_STORIES) {
+      const btn = makeBtn(s.label, () => loadStoryById(s.id));
+      storyBtns.push({ id: s.id, btn });
+      storyRowEl.appendChild(btn);
+    }
+    refreshStoryBtns();
+
+    hudEl.appendChild(storyRowEl);
     hudEl.appendChild(cutRowEl);
     hudEl.appendChild(sliderRowEl);
     hudEl.appendChild(specReadoutEl);
@@ -833,11 +960,8 @@ export default {
       phoneFrameEl.appendChild(hudEl);
     }
 
-    // Fetch & boot default demo-01 story.json
-    fetch(DEFAULT_STORY_URL)
-      .then((r) => r.json())
-      .then((data) => { if (!isDisposed) applyStoryManifest(data, 'demo-01/story.json'); })
-      .catch((err) => onStatus?.(`story.json 로드 실패: ${err.message}`));
+    // Boot selected story.json (defaults to EP.2 demo-02 so user immediately sees the new episode!)
+    loadStoryById(activeStoryId);
 
     // ------------------------------------------------------------------
     // 6. Runtime Update Loop Driven 100% by Compiled Story Timeline
