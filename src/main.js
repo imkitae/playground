@@ -1,5 +1,5 @@
-import { SCENE_CATALOG } from './scenes/catalog.js?v=20261217-15';
-import { ShortsRecorder } from './recorder.js';
+import { SCENE_CATALOG } from './scenes/catalog.js?v=20261217-16';
+import { ShortsRecorder } from './recorder.js?v=20261217-16';
 
 // Views
 const portalView = document.getElementById('portal-view');
@@ -74,6 +74,8 @@ const state = {
   isLooping: true,
   isScrubbing: false,
   isRecordingLoop: false,
+  recFrames: 0,
+  recStartMs: 0,
   elapsed: 0,
   width: 720,
   height: 1280,
@@ -424,22 +426,38 @@ function updateTransportUI() {
   timecodeEl.textContent = `${formatTime(state.elapsed)} / ${formatTime(dur)}`;
 }
 
-function startLoopRecording() {
+async function startLoopRecording() {
   if (!state.activeSpec || !recorder) return;
   const fps = Number(fpsSelect.value) || 60;
   const filename = `${state.activeSpec.id}-${state.width}x${state.height}.webm`;
 
   try {
+    // Prepare audio-muxed scenes so voice + SFX + timeline start in lockstep at 0.00s
+    if (typeof state.activeInstance?.prepareForRecording === 'function') {
+      await state.activeInstance.prepareForRecording();
+    }
+    const audioStream = state.activeInstance?.getAudioStream?.() || null;
+
     state.elapsed = 0;
     state.isPlaying = true;
+    state.recFrames = 0;
+    state.recStartMs = performance.now();
     btnPlay.textContent = '⏸';
+    setSidebarOpen(false);
 
     recorder.start({
       fps,
       filename,
-      onFinish: ({ size, filename: savedName }) => {
+      audioStream,
+      videoBitsPerSecond: 16_000_000,
+      onFinish: ({ size, filename: savedName, mimeType, hasAudio }) => {
         const mb = (size / (1024 * 1024)).toFixed(2);
-        recordStatus.textContent = `저장 완료: ${savedName} (${mb} MB)`;
+        const wallSec = Math.max(0.1, (performance.now() - state.recStartMs) / 1000);
+        const avgFps = (state.recFrames / wallSec).toFixed(1);
+        const codecTag = mimeType.includes('vp9') ? 'VP9' : mimeType.includes('vp8') ? 'VP8' : mimeType.includes('mp4') ? 'MP4' : 'WebM';
+        const audioTag = hasAudio ? '오디오+SFX 포함' : '무음';
+        recordStatus.textContent = `저장 완료: ${savedName} (${mb} MB · ${codecTag} · ${audioTag} · 실측 ${avgFps} FPS / ${wallSec.toFixed(1)}s)`;
+        state.activeInstance?.onRecordingStop?.();
         resetRecordUI();
       },
     });
@@ -447,7 +465,7 @@ function startLoopRecording() {
     state.isRecordingLoop = true;
     btnRecordLoop.classList.add('recording');
     recordLabel.textContent = '녹화 중지';
-    recordStatus.textContent = `0초부터 ${state.activeSpec.duration}초까지 자동 녹화 중...`;
+    recordStatus.textContent = `0초부터 ${state.activeSpec.duration}초까지 ${audioStream ? '오디오+SFX 포함 ' : ''}자동 녹화 중...`;
     recIndicator.hidden = false;
   } catch (err) {
     recordStatus.textContent = err.message;
@@ -457,6 +475,7 @@ function startLoopRecording() {
 function stopRecording() {
   state.isRecordingLoop = false;
   recorder?.stop();
+  state.activeInstance?.onRecordingStop?.();
   resetRecordUI();
 }
 
@@ -575,6 +594,7 @@ function animate(now) {
     state.elapsed += dt;
 
     if (state.isRecordingLoop) {
+      state.recFrames += 1;
       recTimer.textContent = `REC ${formatTime(state.elapsed)}`;
       if (state.elapsed >= duration) {
         state.elapsed = duration;

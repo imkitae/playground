@@ -465,6 +465,8 @@ export default {
     let audioCtx = null;
     let analyser = null;
     let mediaElSource = null;
+    let masterBus = null;
+    let recordDest = null;
     let freqData = null;
     let timeData = null;
 
@@ -483,23 +485,29 @@ export default {
         analyser.smoothingTimeConstant = 0.42;
         freqData = new Uint8Array(analyser.frequencyBinCount);
         timeData = new Uint8Array(analyser.fftSize);
+        // Master bus feeds BOTH speakers and MediaStreamDestination (for muxed WebM recording!)
+        masterBus = audioCtx.createGain();
+        masterBus.gain.value = 1.0;
+        recordDest = audioCtx.createMediaStreamDestination();
+        masterBus.connect(audioCtx.destination);
+        masterBus.connect(recordDest);
       }
       if (!mediaElSource) {
         mediaElSource = audioCtx.createMediaElementSource(audioEl);
         mediaElSource.connect(analyser);
-        analyser.connect(audioCtx.destination);
+        analyser.connect(masterBus);
       }
       if (audioCtx.state === 'suspended') {
         audioCtx.resume();
       }
     }
 
-    // Zero-KB procedural Shorts SFX synthesizer!
+    // Zero-KB procedural Shorts SFX synthesizer (routed through masterBus so SFX records into WebM too!)
     function playSfx(kind) {
-      if (!audioCtx || audioCtx.state !== 'running') return;
+      if (!audioCtx || !masterBus || audioCtx.state !== 'running') return;
       const now = audioCtx.currentTime;
       const gain = audioCtx.createGain();
-      gain.connect(audioCtx.destination);
+      gain.connect(masterBus);
 
       if (kind === 'pop') {
         const osc = audioCtx.createOscillator();
@@ -543,7 +551,7 @@ export default {
           g.gain.setValueAtTime(0.16, st);
           g.gain.exponentialRampToValueAtTime(0.001, st + 0.32);
           osc.connect(g);
-          g.connect(audioCtx.destination);
+          g.connect(masterBus);
           osc.start(st);
           osc.stop(st + 0.34);
         });
@@ -835,6 +843,32 @@ export default {
         loadVrmFromUrl(blobUrl, filename);
       },
       toggleAudioPlay,
+      getAudioStream() {
+        ensureAudioGraph();
+        return recordDest ? recordDest.stream : null;
+      },
+      async prepareForRecording() {
+        ensureAudioGraph();
+        if (audioCtx && audioCtx.state === 'suspended') {
+          await audioCtx.resume();
+        }
+        firedSfx.clear();
+        prevAudioT = 0;
+        audioEl.loop = false;
+        audioEl.currentTime = 0;
+        try {
+          await audioEl.play();
+          onAudioStatus?.('🔴 오디오+SFX 포함 1루프 녹화 중...');
+          onAudioPlayState?.(true);
+        } catch (err) {
+          onAudioStatus?.(`녹화 오디오 시작 오류: ${err.message}`);
+        }
+      },
+      onRecordingStop() {
+        audioEl.loop = true;
+        audioEl.pause();
+        onAudioPlayState?.(false);
+      },
       resetSampleAudio() {
         audioEl.src = VOICE_AUDIO_URL;
         audioEl.currentTime = 0;

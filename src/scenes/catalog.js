@@ -6,14 +6,14 @@
 export const SCENE_CATALOG = [
   {
     id: 'poc-shorts',
-    title: 'POC-3. 대사·립싱크·자막·SFX·빌보드 합체',
-    subtitle: '14.9초 한국어 코미디 대사 + VRM 5모음 립싱크 + 표정 + 쇼츠 자막 + 효과음(SFX) + 2D 빌보드 자판기 종합 체감 검증',
+    title: 'POC-4. 오디오 포함 WebM 녹화 품질·싱크 검증',
+    subtitle: '14.9초 한국어 대사+SFX+립싱크+자막을 원클릭 WebM(VP9+Opus)으로 녹화해 화질·실측 FPS·오디오 싱크 검증',
     duration: 14.9,
-    tags: ['poc-3', 'lipsync', 'captions', 'sfx', 'billboard'],
+    tags: ['poc-4', 'webm-audio', 'lipsync', 'captions', 'sfx'],
     accent: '#ec4899',
     weight: 'VRM + GLB + MP3',
-    badge: 'POC-3',
-    loader: () => import('./poc-shorts.js?v=20261217-15'),
+    badge: 'POC-4',
+    loader: () => import('./poc-shorts.js?v=20261217-16'),
   },
   {
     id: 'audio-lipsync-vrm',
