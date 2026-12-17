@@ -7,6 +7,22 @@ const VOICE_AUDIO_URL = './assets/poc/poc3-diet-ko.mp3';
 
 const FLOOR_Y = 0;
 
+// POC-5 Zero-GUI Declarative Shot Grammar Table (promoted to src/pipeline/shot-grammar.js in Stage 1)
+const SHOT_GRAMMAR = {
+  WS:  { code: 'WS',  label: '와이드 2샷',     fov: 40, dist: 4.35, camY: 1.24, lookX: 0.02,  lookY: 1.02, yawRange: [-9, 3],  dollyDelta: -0.35 },
+  MS:  { code: 'MS',  label: '미디엄 2샷',     fov: 37, dist: 3.10, camY: 1.22, lookX: -0.02, lookY: 1.15, yawRange: [5, 13],  dollyDelta: -0.22 },
+  CU:  { code: 'CU',  label: '주인공 클로즈업', fov: 28, dist: 1.85, camY: 1.44, lookX: -0.36, lookY: 1.40, yawRange: [-5, 4],  dollyDelta: -0.15 },
+  LOW: { code: 'LOW', label: '로우앵글 엔딩',   fov: 42, dist: 3.55, camY: 0.62, lookX: 0.02,  lookY: 1.32, yawRange: [-7, 7],  dollyDelta: 0.35  },
+};
+
+// 4-Cut Storyboard Reference Panels (Nano Banana 3 9:16) mapped purely to SHOT_GRAMMAR keys
+const STORYBOARD_CUTS = [
+  { id: 0, code: 'WS',  sbUrl: './assets/poc/poc5-sb-cut1.webp', start: 0.00, end: 2.85,  sampleT: 1.20 },
+  { id: 1, code: 'MS',  sbUrl: './assets/poc/poc5-sb-cut2.webp', start: 2.85, end: 6.10,  sampleT: 4.20 },
+  { id: 2, code: 'CU',  sbUrl: './assets/poc/poc5-sb-cut3.webp', start: 6.10, end: 10.10, sampleT: 7.40 },
+  { id: 3, code: 'LOW', sbUrl: './assets/poc/poc5-sb-cut4.webp', start: 10.10, end: 14.90, sampleT: 13.60 },
+];
+
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 function easeInOutCubic(x) {
@@ -832,8 +848,158 @@ export default {
       }
     }
 
+    // Apply deterministic zero-GUI SHOT_GRAMMAR camera preset
+    function applyShotGrammar(code, u, extra = {}) {
+      const g = SHOT_GRAMMAR[code] || SHOT_GRAMMAR.WS;
+      const fov = extra.fovOverride ?? g.fov;
+      const yaw = THREE.MathUtils.degToRad(lerp(g.yawRange[0], g.yawRange[1], u));
+      const rad = g.dist + g.dollyDelta * u;
+      const shakeX = extra.shakeX || 0;
+      const shakeY = extra.shakeY || 0;
+      setCameraFov(fov);
+      camera.position.set(
+        g.lookX + Math.sin(yaw) * rad + shakeX,
+        g.camY + shakeY,
+        Math.cos(yaw) * rad
+      );
+      camera.lookAt(g.lookX, g.lookY, 0.02);
+      camera.rotation.z = extra.roll || 0;
+      return g;
+    }
+
     // ------------------------------------------------------------------
-    // 6. 14.9-Second Full Shorts Skit (Audio-Locked Cuts, Lip-Sync, Captions, SFX)
+    // 5.5 POC-5 Interactive Ghost Overlay HUD (Mounted inside #phone-frame)
+    // ------------------------------------------------------------------
+    let lockedCutIdx = -1; // -1 = auto timeline, 0..3 = locked to storyboard cut
+    let ghostOpacity = 0.42;
+    let lastHudCutIdx = -1;
+    let isRecordingHidden = false;
+
+    const phoneFrameEl = document.getElementById('phone-frame');
+    const ghostImgEl = document.createElement('img');
+    ghostImgEl.alt = 'Storyboard Ghost Overlay';
+    ghostImgEl.src = STORYBOARD_CUTS[0].sbUrl;
+    Object.assign(ghostImgEl.style, {
+      position: 'absolute',
+      inset: '0',
+      width: '100%',
+      height: '100%',
+      objectFit: 'cover',
+      pointerEvents: 'none',
+      opacity: String(ghostOpacity),
+      zIndex: '4',
+      transition: 'opacity 120ms ease',
+    });
+
+    const hudEl = document.createElement('div');
+    Object.assign(hudEl.style, {
+      position: 'absolute',
+      top: '8px',
+      left: '8px',
+      right: '8px',
+      zIndex: '12',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: '5px',
+      padding: '7px 8px',
+      borderRadius: '10px',
+      background: 'rgba(10, 14, 24, 0.74)',
+      backdropFilter: 'blur(6px)',
+      border: '1px solid rgba(255,255,255,0.16)',
+      color: '#f8fafc',
+      fontFamily: '"Pretendard", system-ui, sans-serif',
+      fontSize: '11px',
+    });
+
+    const btnRowEl = document.createElement('div');
+    Object.assign(btnRowEl.style, { display: 'flex', gap: '4px', flexWrap: 'wrap', alignItems: 'center' });
+    const cutButtons = [];
+
+    function makeHudBtn(label, onClick) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      Object.assign(b.style, {
+        padding: '3px 7px',
+        borderRadius: '6px',
+        border: '1px solid rgba(255,255,255,0.22)',
+        background: 'rgba(255,255,255,0.08)',
+        color: '#f8fafc',
+        fontSize: '11px',
+        fontWeight: '600',
+        cursor: 'pointer',
+      });
+      b.addEventListener('click', onClick);
+      return b;
+    }
+
+    function refreshHudStyles() {
+      cutButtons.forEach(({ idx, btn }) => {
+        const active = lockedCutIdx === idx;
+        btn.style.background = active ? '#ec4899' : 'rgba(255,255,255,0.08)';
+        btn.style.borderColor = active ? '#f472b6' : 'rgba(255,255,255,0.22)';
+      });
+    }
+
+    const autoBtn = makeHudBtn('▶ 자동', () => { lockedCutIdx = -1; refreshHudStyles(); });
+    cutButtons.push({ idx: -1, btn: autoBtn });
+    btnRowEl.appendChild(autoBtn);
+
+    STORYBOARD_CUTS.forEach((c, idx) => {
+      const b = makeHudBtn(`C${idx + 1} ${c.code}`, () => { lockedCutIdx = idx; refreshHudStyles(); });
+      cutButtons.push({ idx, btn: b });
+      btnRowEl.appendChild(b);
+    });
+
+    const sliderRowEl = document.createElement('div');
+    Object.assign(sliderRowEl.style, { display: 'flex', alignItems: 'center', gap: '6px' });
+    const ghostLabelEl = document.createElement('span');
+    ghostLabelEl.textContent = 'Ghost 42%';
+    ghostLabelEl.style.minWidth = '62px';
+    ghostLabelEl.style.fontWeight = '600';
+
+    const ghostSliderEl = document.createElement('input');
+    ghostSliderEl.type = 'range';
+    ghostSliderEl.min = '0';
+    ghostSliderEl.max = '100';
+    ghostSliderEl.value = '42';
+    ghostSliderEl.style.flex = '1';
+    ghostSliderEl.style.accentColor = '#ec4899';
+    ghostSliderEl.addEventListener('input', () => {
+      ghostOpacity = Number(ghostSliderEl.value) / 100;
+      ghostImgEl.style.opacity = isRecordingHidden ? '0' : String(ghostOpacity);
+      ghostLabelEl.textContent = `Ghost ${ghostSliderEl.value}%`;
+    });
+
+    const cycleGhostBtn = makeHudBtn('전환', () => {
+      const cur = Math.round(ghostOpacity * 100);
+      const next = cur === 0 ? 42 : cur < 90 ? 100 : 0;
+      ghostSliderEl.value = String(next);
+      ghostOpacity = next / 100;
+      ghostImgEl.style.opacity = isRecordingHidden ? '0' : String(ghostOpacity);
+      ghostLabelEl.textContent = `Ghost ${next}%`;
+    });
+
+    sliderRowEl.appendChild(ghostLabelEl);
+    sliderRowEl.appendChild(ghostSliderEl);
+    sliderRowEl.appendChild(cycleGhostBtn);
+
+    const specReadoutEl = document.createElement('div');
+    Object.assign(specReadoutEl.style, { fontSize: '10px', color: '#cbd5e1', letterSpacing: '0.01em' });
+    specReadoutEl.textContent = 'C1 · SHOT_GRAMMAR.WS (와이드 2샷) · fov 40° · dist 4.35m · camY 1.24m';
+
+    hudEl.appendChild(btnRowEl);
+    hudEl.appendChild(sliderRowEl);
+    hudEl.appendChild(specReadoutEl);
+    refreshHudStyles();
+
+    if (phoneFrameEl) {
+      phoneFrameEl.appendChild(ghostImgEl);
+      phoneFrameEl.appendChild(hudEl);
+    }
+
+    // ------------------------------------------------------------------
+    // 6. 14.9-Second Full Shorts Skit + POC-5 Zero-GUI Shot Grammar
     // ------------------------------------------------------------------
     return {
       scene,
@@ -848,6 +1014,11 @@ export default {
         return recordDest ? recordDest.stream : null;
       },
       async prepareForRecording() {
+        isRecordingHidden = true;
+        ghostImgEl.style.opacity = '0';
+        hudEl.style.display = 'none';
+        lockedCutIdx = -1;
+        refreshHudStyles();
         ensureAudioGraph();
         if (audioCtx && audioCtx.state === 'suspended') {
           await audioCtx.resume();
@@ -865,6 +1036,9 @@ export default {
         }
       },
       onRecordingStop() {
+        isRecordingHidden = false;
+        ghostImgEl.style.opacity = String(ghostOpacity);
+        hudEl.style.display = 'flex';
         audioEl.loop = true;
         audioEl.pause();
         onAudioPlayState?.(false);
@@ -886,14 +1060,16 @@ export default {
         }
       },
       update(t, dt) {
-        // Lock timeline to audioEl.currentTime whenever voice is playing for 100% lip/caption sync!
-        const activeT = !audioEl.paused ? audioEl.currentTime : t;
+        // Lock timeline to audioEl.currentTime when playing, OR to selected Storyboard Cut when inspecting Ghost Overlay
+        const activeT = lockedCutIdx >= 0
+          ? STORYBOARD_CUTS[lockedCutIdx].sampleT
+          : (!audioEl.paused ? audioEl.currentTime : t);
 
         // Reset SFX triggers on loop wrap
         if (activeT < prevAudioT - 1.0) firedSfx.clear();
         prevAudioT = activeT;
 
-        if (!audioEl.paused) {
+        if (!audioEl.paused && lockedCutIdx < 0) {
           for (const cue of SFX_CUES) {
             if (!firedSfx.has(cue.id) && activeT >= cue.at && activeT < cue.at + 0.35) {
               firedSfx.add(cue.id);
@@ -930,109 +1106,83 @@ export default {
 
         setRobotFace({});
 
-        // ============================================================
-        // CUT 1 (0.00s – 2.85s): WS Push-In — Confident Diet Announcement!
-        // ============================================================
-        if (activeT < 2.85) {
-          const lt = activeT;
-          const u = easeInOutCubic(lt / 2.85);
-          exprHappy = 0.52;
-          armPose = 'confident';
-
-          blendRobot('Wave', 'Idle', lt, 1.8, 0.3, 1.05);
-
-          const yaw = THREE.MathUtils.degToRad(lerp(-10, 4, u));
-          const rad = lerp(4.5, 3.95, u);
-          setCameraFov(40);
-          camera.position.set(Math.sin(yaw) * rad, lerp(1.18, 1.30, u), Math.cos(yaw) * rad);
-          camera.lookAt(0.02, 1.02, 0);
-          camera.rotation.z = 0;
+        // Determine active storyboard cut (0..3) and update Ghost Overlay image + SHOT_GRAMMAR readout
+        const sbCutIdx = lockedCutIdx >= 0
+          ? lockedCutIdx
+          : (activeT < 2.85 ? 0 : activeT < 6.10 ? 1 : activeT < 10.10 ? 2 : 3);
+        if (sbCutIdx !== lastHudCutIdx) {
+          lastHudCutIdx = sbCutIdx;
+          const sb = STORYBOARD_CUTS[sbCutIdx];
+          const g = SHOT_GRAMMAR[sb.code];
+          ghostImgEl.src = sb.sbUrl;
+          specReadoutEl.textContent = `C${sbCutIdx + 1} · SHOT_GRAMMAR.${g.code} (${g.label}) · fov ${g.fov}° · dist ${g.dist}m · camY ${g.camY}m`;
         }
 
         // ============================================================
-        // CUT 2 (2.85s – 6.10s): MS Two-Shot — "치킨? 절대 안 먹어! 물만 마실 거야!"
+        // CUT 1 (0.00s – 2.85s): SHOT_GRAMMAR.WS — Wide Establishing Two-Shot
         // ============================================================
-        else if (activeT < 6.10) {
+        if (sbCutIdx === 0) {
+          const lt = activeT;
+          const u = lockedCutIdx >= 0 ? 0.45 : easeInOutCubic(lt / 2.85);
+          exprHappy = 0.65;
+          armPose = 'confident';
+          blendRobot('Wave', 'Idle', lt, 1.8, 0.3, 1.05);
+          applyShotGrammar('WS', u);
+        }
+
+        // ============================================================
+        // CUT 2 (2.85s – 6.10s): SHOT_GRAMMAR.MS — Medium Emphatic Two-Shot
+        // ============================================================
+        else if (sbCutIdx === 1) {
           const lt = activeT - 2.85;
-          const u = easeInOutCubic(lt / 3.25);
-          exprAngry = 0.65;
+          const u = lockedCutIdx >= 0 ? 0.45 : easeInOutCubic(lt / 3.25);
+          exprAngry = 0.72;
           headNodAmp = 0.085;
           armPose = 'emphatic';
-
-          setRobotFace({ Surprised: lt > 1.8 ? 0.6 : 0 });
+          setRobotFace({ Surprised: lt > 1.0 ? 0.85 : 0.4 });
           blendRobot('No', 'Idle', lt, 2.0, 0.3, 1.15);
-
-          const yaw = THREE.MathUtils.degToRad(lerp(6, 15, u));
-          const rad = lerp(3.45, 3.15, u);
-          setCameraFov(37);
-          camera.position.set(Math.sin(yaw) * rad, 1.16, Math.cos(yaw) * rad);
-          camera.lookAt(-0.04, 1.12, 0);
-          camera.rotation.z = 0;
+          applyShotGrammar('MS', u);
         }
 
         // ============================================================
-        // CUT 3 (6.10s – 10.10s): CU Zoom-Punch on Heroine! "잠깐... 양념치킨 냄새?!"
+        // CUT 3 (6.10s – 10.10s): SHOT_GRAMMAR.CU — Heroine Close-Up Zoom-Punch
         // ============================================================
-        else if (activeT < 10.10) {
+        else if (sbCutIdx === 2) {
           const lt = activeT - 6.10;
-          const u = easeInOutCubic(lt / 4.0);
+          const u = lockedCutIdx >= 0 ? 0.50 : easeInOutCubic(lt / 4.0);
           exprSurprised = 0.92;
           headNodAmp = 0.07;
           armPose = 'shocked';
-
           setRobotFace({ Surprised: 1 });
           blendRobot('Jump', 'Idle', lt, 1.4, 0.25, 1.1);
 
-          // Crisp Zoom-Punch + shock micro-shake!
-          const punch = easeOutBack(lt / 0.28);
-          setCameraFov(lerp(36, 28, punch));
-          const shake = lt < 0.32 ? Math.sin(lt * 72) * (1 - lt / 0.32) * 0.03 : 0;
-
-          const focusX = -0.36;
-          const yaw = THREE.MathUtils.degToRad(lerp(-8, 6, u));
-          const rad = lerp(2.25, 2.05, u);
-          camera.position.set(focusX + Math.sin(yaw) * rad + shake, 1.38 + shake * 0.5, Math.cos(yaw) * rad);
-          camera.lookAt(focusX, 1.34, 0.05);
-          camera.rotation.z = -0.02 + shake * 0.25;
+          const punch = lockedCutIdx >= 0 ? 1 : easeOutBack(lt / 0.28);
+          const shake = lockedCutIdx < 0 && lt < 0.32 ? Math.sin(lt * 72) * (1 - lt / 0.32) * 0.03 : 0;
+          applyShotGrammar('CU', u, {
+            fovOverride: lerp(35, SHOT_GRAMMAR.CU.fov, punch),
+            shakeX: shake,
+            shakeY: shake * 0.5,
+            roll: lockedCutIdx >= 0 ? 0 : -0.018 + shake * 0.25,
+          });
         }
 
         // ============================================================
-        // CUT 4 (10.10s – 12.80s): Tight Two-Shot — "딱 한 조각은 0칼로리 맞지?"
-        // ============================================================
-        else if (activeT < 12.80) {
-          const lt = activeT - 10.10;
-          const u = easeInOutCubic(lt / 2.7);
-          exprSad = lt < 1.1 ? 0.55 : 0.1;
-          exprHappy = lt >= 1.1 ? 0.65 : 0.15;
-          armPose = 'pleading';
-
-          blendRobot('Yes', 'Yes', lt, 0, 0, 1.25);
-
-          const yaw = THREE.MathUtils.degToRad(lerp(10, -4, u));
-          const rad = lerp(3.15, 2.95, u);
-          setCameraFov(36);
-          camera.position.set(Math.sin(yaw) * rad, 1.24, Math.cos(yaw) * rad);
-          camera.lookAt(0.0, 1.18, 0);
-          camera.rotation.z = 0;
-        }
-
-        // ============================================================
-        // CUT 5 (12.80s – 14.90s): Crane Pull-Back Finale — "가자! 치킨은 못 참지!"
+        // CUT 4 (10.10s – 14.90s): SHOT_GRAMMAR.LOW — Dynamic Low-Angle Finale
         // ============================================================
         else {
-          const lt = activeT - 12.80;
-          const u = easeInOutCubic(lt / 2.1);
-          exprHappy = 0.95;
-          armPose = 'cheer';
-
-          blendRobot('Dance', 'ThumbsUp', lt, 1.05, 0.25, 1.2);
-
-          setCameraFov(40);
-          const yaw = THREE.MathUtils.degToRad(lerp(-8, 10, u));
-          const rad = lerp(3.6, 4.45, u);
-          camera.position.set(Math.sin(yaw) * rad, lerp(1.15, 1.62, u), Math.cos(yaw) * rad);
-          camera.lookAt(0.02, 1.05, 0);
-          camera.rotation.z = 0;
+          const lt = activeT - 10.10;
+          const u = lockedCutIdx >= 0 ? 0.50 : easeInOutCubic(lt / 4.8);
+          if (activeT < 12.80 && lockedCutIdx < 0) {
+            exprSad = lt < 1.1 ? 0.55 : 0.1;
+            exprHappy = lt >= 1.1 ? 0.72 : 0.2;
+            armPose = 'pleading';
+            blendRobot('Yes', 'Yes', lt, 0, 0, 1.25);
+          } else {
+            exprHappy = 0.95;
+            armPose = 'cheer';
+            blendRobot('Dance', 'ThumbsUp', Math.max(0, activeT - 12.80), 1.05, 0.25, 1.2);
+          }
+          applyShotGrammar('LOW', u);
         }
 
         // Y-axis Billboard: vending machine gently faces camera horizontally while planted on Y = 0!
@@ -1143,6 +1293,8 @@ export default {
       },
       dispose() {
         isDisposed = true;
+        ghostImgEl.remove();
+        hudEl.remove();
         audioEl.pause();
         audioEl.removeAttribute('src');
         audioEl.load();

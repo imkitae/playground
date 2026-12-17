@@ -6,14 +6,14 @@
 export const SCENE_CATALOG = [
   {
     id: 'poc-shorts',
-    title: 'POC-4. 오디오 포함 WebM 녹화 품질·싱크 검증',
-    subtitle: '14.9초 한국어 대사+SFX+립싱크+자막을 원클릭 WebM(VP9+Opus)으로 녹화해 화질·실측 FPS·오디오 싱크 검증',
+    title: 'POC-5. 스토리보드 4컷 → 3D 구도 매칭 (Ghost Overlay)',
+    subtitle: '나노바나나3 4컷 스토리보드(WS/MS/CU/LOW)를 수동 GUI 없이 SHOT_GRAMMAR 프리셋만으로 3D 구도 재현 + 반투명 Ghost Overlay 비교',
     duration: 14.9,
-    tags: ['poc-4', 'webm-audio', 'lipsync', 'captions', 'sfx'],
+    tags: ['poc-5', 'shot-grammar', 'ghost-overlay', 'storyboard'],
     accent: '#ec4899',
-    weight: 'VRM + GLB + MP3',
-    badge: 'POC-4',
-    loader: () => import('./poc-shorts.js?v=20261217-16'),
+    weight: 'VRM + GLB + SB4',
+    badge: 'POC-5',
+    loader: () => import('./poc-shorts.js?v=20261217-17'),
   },
   {
     id: 'audio-lipsync-vrm',
