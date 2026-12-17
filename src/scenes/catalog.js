@@ -6,14 +6,14 @@
 export const SCENE_CATALOG = [
   {
     id: 'poc-anim-control',
-    title: 'POC-6. VRM 애니메이션 컨트롤 (모캡 vs 코드 vs 하이브리드)',
-    subtitle: 'Mixamo→VRM 1.0 실시간 리타겟팅·크로스페이드 vs 코드 직접 포즈·손가락 제어 vs 하이브리드 레이어링 비교',
-    duration: 12.0,
-    tags: ['poc-6', 'retargeting', 'procedural', 'hybrid', 'vrm-1.0'],
+    title: 'POC-6 v2. 100% 순수 코드 연기 쇼케이스 (프리메이드 0%)',
+    subtitle: '외부 모캡 클립 없이 순수 수학·스프링댐핑·오버슈트·손가락 안무·접지 계산만으로 14초 풀연기 구현',
+    duration: 14.0,
+    tags: ['poc-6', 'pure-code', 'procedural', '12-principles', 'vrm-1.0'],
     accent: '#06b6d4',
-    weight: 'VRM + Xbot',
+    weight: 'VRM 1.0 Only',
     badge: 'POC-6',
-    loader: () => import('./poc-anim-control.js?v=20261217-18'),
+    loader: () => import('./poc-anim-control.js?v=20261217-19'),
   },
   {
     id: 'poc-shorts',

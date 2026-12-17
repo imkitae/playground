@@ -5,76 +5,57 @@ const SKY_HORIZON_URL = './assets/poc/poc-sky-horizon.webp';
 const VENDING_BILLBOARD_URL = './assets/poc/poc-prop-vending.webp';
 const FLOOR_Y = 0;
 
-// Official Pixiv Mixamo -> VRM 1.0 Humanoid Bone Map (colon-stripped keys for safe GLTFLoader matching)
-const MIXAMO_TO_VRM = {
-  mixamorigHips: 'hips',
-  mixamorigSpine: 'spine',
-  mixamorigSpine1: 'chest',
-  mixamorigSpine2: 'upperChest',
-  mixamorigNeck: 'neck',
-  mixamorigHead: 'head',
-  mixamorigLeftShoulder: 'leftShoulder',
-  mixamorigLeftArm: 'leftUpperArm',
-  mixamorigLeftForeArm: 'leftLowerArm',
-  mixamorigLeftHand: 'leftHand',
-  mixamorigRightShoulder: 'rightShoulder',
-  mixamorigRightArm: 'rightUpperArm',
-  mixamorigRightForeArm: 'rightLowerArm',
-  mixamorigRightHand: 'rightHand',
-  mixamorigLeftUpLeg: 'leftUpperLeg',
-  mixamorigLeftLeg: 'leftLowerLeg',
-  mixamorigLeftFoot: 'leftFoot',
-  mixamorigLeftToeBase: 'leftToes',
-  mixamorigRightUpLeg: 'rightUpperLeg',
-  mixamorigRightLeg: 'rightLowerLeg',
-  mixamorigRightFoot: 'rightFoot',
-  mixamorigRightToeBase: 'rightToes',
-};
-
-const MOCAP_CLIPS = [
-  { id: 'idle', label: '대기' },
-  { id: 'walk', label: '걷기' },
-  { id: 'run', label: '달리기' },
-  { id: 'agree', label: '끄덕' },
-  { id: 'headShake', label: '도리도리' },
-  { id: 'sad_pose', label: '시무룩' },
-  { id: 'sneak_pose', label: '살금' },
-];
-
-const CODE_POSES = [
-  { id: 'talk', label: '대화', emo: 'happy' },
-  { id: 'point', label: '삿대질', emo: 'angry' },
-  { id: 'shock', label: '충격', emo: 'surprised' },
-  { id: 'shrug', label: '으쓱', emo: 'sad' },
-  { id: 'cheer', label: '만세점프', emo: 'happy' },
-  { id: 'walk_code', label: '코드걷기', emo: 'happy' },
-];
-
-const HYBRID_PRESETS = [
-  { id: 'walk_wave', label: '모캡걷기+손인사', base: 'walk', overlay: 'wave', emo: 'happy' },
-  { id: 'idle_point', label: '모캡대기+삿대질', base: 'idle', overlay: 'point', emo: 'angry' },
-  { id: 'agree_cheer', label: '모캡끄덕+양손만세', base: 'agree', overlay: 'cheer', emo: 'happy' },
-];
-
-// Declarative 12s sequence proving zero-GUI JSON timeline chaining: Mocap -> Code -> Hybrid -> Code
-const AUTO_SEQUENCE = [
-  { start: 0.0, end: 2.4, mode: 'mocap', action: 'idle', emo: 'happy', desc: '모캡(idle) 대기 + 시선 추적' },
-  { start: 2.4, end: 4.8, mode: 'code', action: 'point', emo: 'angry', desc: '코드(point) 삿대질 + 검지 펼침' },
-  { start: 4.8, end: 7.0, mode: 'code', action: 'shock', emo: 'surprised', desc: '코드(shock) 뒤로 움찔 + 양손 볼' },
-  { start: 7.0, end: 9.6, mode: 'hybrid', action: 'walk_wave', emo: 'happy', desc: '하이브리드(모캡 walk + 코드 손인사)' },
-  { start: 9.6, end: 12.0, mode: 'code', action: 'cheer', emo: 'happy', desc: '코드(cheer) 리듬 점프 + 양팔 만세' },
+// 100% Pure-Code Acting Beats (ZERO pre-made animation clips!)
+const ACTING_BEATS = [
+  { id: 'hair', label: '1.머리넘김', start: 0.0, end: 2.6, title: '도도한 등장 · 머리 넘기기 (콘트라포스토 + 손목 시차 + 윙크)' },
+  { id: 'shock', label: '2.더블테이크', start: 2.6, end: 5.2, title: '더블테이크 충격 (예비 웅크림 → 반동 젖힘 → 오버슈트 떨림)' },
+  { id: 'peek', label: '3.쪼그려엿보기', start: 5.2, end: 7.8, title: '의심 · 쪼그려 엿보기 (2-Bone 접지 스쿼트 + 탐정 포즈 + 시선 스캔)' },
+  { id: 'tsun', label: '4.삿대질→팔짱', start: 7.8, end: 10.8, title: '분노 삿대질(검지 펼침) → 츤데레 팔짱 + 고개 돌림' },
+  { id: 'peace', label: '5.점프→브이', start: 10.8, end: 14.0, title: '예비 스쿼트 → 점프(체공 스트레치) → 착지 스쿼시 → 브이(V) 엔딩' },
 ];
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const lerp = (a, b, t) => a + (b - a) * t;
-const stripColon = (s) => String(s || '').replace(/:/g, '');
+const DEG = Math.PI / 180;
+
+function smoothstep(t) {
+  const x = clamp01(t);
+  return x * x * (3 - 2 * x);
+}
+function easeOutBack(t, s = 1.70158) {
+  const x = clamp01(t) - 1;
+  return 1 + (s + 1) * x * x * x + s * x * x;
+}
+function easeOutCubic(t) {
+  const x = clamp01(t);
+  return 1 - Math.pow(1 - x, 3);
+}
+function easeInOutCubic(t) {
+  const x = clamp01(t);
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+}
+
+// Smooth piecewise keyframe evaluator with per-segment easing
+function evalKeys(t, keys) {
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const [t0, v0, easeFn] = keys[i];
+    const [t1, v1] = keys[i + 1];
+    if (t <= t1) {
+      const u = (t - t0) / Math.max(0.0001, t1 - t0);
+      const e = easeFn ? easeFn(u) : smoothstep(u);
+      return lerp(v0, v1, e);
+    }
+  }
+  return keys[keys.length - 1][1];
+}
 
 export default {
   id: 'poc-anim-control',
-  title: 'POC-6. VRM 애니메이션 컨트롤 (모캡 vs 코드 vs 하이브리드)',
-  subtitle: 'Mixamo→VRM 1.0 실시간 리타겟팅·크로스페이드 vs 코드 프로시저럴 포즈·손가락 제어 vs 하이브리드 레이어링 비교 검증',
-  duration: 12.0,
-  tags: ['poc-6', 'retargeting', 'procedural', 'hybrid', 'vrm-1.0'],
+  title: 'POC-6 v2. 100% 순수 코드 연기 쇼케이스 (프리메이드 0%)',
+  subtitle: '외부 모캡 클립 없이 순수 수학·스프링댐핑·오버슈트·손가락 안무·접지 계산만으로 14초 풀연기 구현',
+  duration: 14.0,
+  tags: ['poc-6', 'pure-code', 'procedural', '12-principles', 'vrm-1.0'],
   accent: '#06b6d4',
 
   create({ THREE, width, height, onStatus }) {
@@ -82,8 +63,8 @@ export default {
     scene.background = new THREE.Color('#c9886e');
     scene.fog = new THREE.FogExp2('#df9c76', 0.042);
 
-    const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 80);
-    camera.position.set(0, 1.24, 3.65);
+    const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 80);
+    camera.position.set(0, 1.24, 3.6);
     camera.lookAt(0, 0.96, 0);
     scene.add(camera);
 
@@ -94,19 +75,19 @@ export default {
     };
 
     // ------------------------------------------------------------------
-    // 1. Proven Golden-Hour Rooftop Stage (3D Floor + Far 2D Sky + Billboard)
+    // 1. Golden-Hour Rooftop Stage (3D Floor Grid + Far 2D Sky + Billboard)
     // ------------------------------------------------------------------
     scene.add(new THREE.HemisphereLight('#ffd8b5', '#6e4e5c', 1.15));
 
-    const keyLight = new THREE.DirectionalLight('#ffbe86', 1.12);
+    const keyLight = new THREE.DirectionalLight('#ffbe86', 1.15);
     keyLight.position.set(2.2, 3.4, 3.0);
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight('#ffe1c8', 0.65);
+    const fillLight = new THREE.DirectionalLight('#ffe1c8', 0.68);
     fillLight.position.set(-1.5, 1.6, 4.2);
     scene.add(fillLight);
 
-    const rimLight = new THREE.DirectionalLight('#ff8440', 1.48);
+    const rimLight = new THREE.DirectionalLight('#ff8440', 1.5);
     rimLight.position.set(-0.6, 2.6, -3.2);
     scene.add(rimLight);
 
@@ -124,14 +105,14 @@ export default {
     skyMesh.position.set(0, 11.5, 0);
     scene.add(skyMesh);
 
-    // Tiled rooftop floor (Y = 0) with clear grid lines to verify foot grounding!
+    // Clear tile grid floor so foot grounding & jump height are instantly readable
     const tileCanvas = document.createElement('canvas');
     tileCanvas.width = 256;
     tileCanvas.height = 256;
     const tctx = tileCanvas.getContext('2d');
     tctx.fillStyle = '#a48377';
     tctx.fillRect(0, 0, 256, 256);
-    tctx.strokeStyle = 'rgba(68, 46, 48, 0.32)';
+    tctx.strokeStyle = 'rgba(68, 46, 48, 0.34)';
     tctx.lineWidth = 4;
     tctx.strokeRect(2, 2, 252, 252);
     tctx.strokeStyle = 'rgba(255, 212, 175, 0.16)';
@@ -169,7 +150,7 @@ export default {
     addBox(10.8, 0.025, 0.025, 0, FLOOR_Y + 0.92, -2.3, railMat);
     for (let x = -4.8; x <= 4.8; x += 1.2) addBox(0.035, 0.44, 0.035, x, FLOOR_Y + 0.72, -2.3, railMat);
 
-    // 2D Billboard Vending Machine (grounded at Y=0)
+    // 2D Billboard Vending Machine
     const vendingTex = track(texLoader.load(VENDING_BILLBOARD_URL));
     vendingTex.colorSpace = THREE.SRGBColorSpace;
     const vendingH = 1.88;
@@ -179,394 +160,44 @@ export default {
       vendingGeo,
       track(new THREE.MeshBasicMaterial({ map: vendingTex, color: '#f2d8c5', transparent: true, alphaTest: 0.08, side: THREE.DoubleSide }))
     );
-    vendingBillboard.position.set(-1.35, FLOOR_Y, -1.45);
+    vendingBillboard.position.set(-1.42, FLOOR_Y, -1.52);
     scene.add(vendingBillboard);
 
-    // Grounded contact shadow right under VRM feet (Y = 0.006)
+    // Dynamic contact shadow (shrinks & softens naturally during jump!)
     const sCanvas = document.createElement('canvas');
     sCanvas.width = 128; sCanvas.height = 128;
     const sctx = sCanvas.getContext('2d');
     const sg = sctx.createRadialGradient(64, 64, 8, 64, 64, 56);
-    sg.addColorStop(0, 'rgba(42, 22, 24, 0.62)');
+    sg.addColorStop(0, 'rgba(42, 22, 24, 0.64)');
     sg.addColorStop(0.55, 'rgba(48, 26, 28, 0.25)');
     sg.addColorStop(1, 'rgba(48, 26, 28, 0.0)');
     sctx.fillStyle = sg;
     sctx.fillRect(0, 0, 128, 128);
-    const heroShadow = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(0.95, 0.95)),
-      track(new THREE.MeshBasicMaterial({ map: track(new THREE.CanvasTexture(sCanvas)), transparent: true, depthWrite: false }))
-    );
+    const shadowMat = track(new THREE.MeshBasicMaterial({ map: track(new THREE.CanvasTexture(sCanvas)), transparent: true, depthWrite: false }));
+    const heroShadow = new THREE.Mesh(track(new THREE.PlaneGeometry(0.95, 0.95)), shadowMat);
     heroShadow.rotation.x = -Math.PI / 2;
     heroShadow.position.set(0, FLOOR_Y + 0.006, 0);
     scene.add(heroShadow);
 
     // ------------------------------------------------------------------
-    // 2. Mixamo GLB -> VRM 1.0 Retargeting Engine
+    // 2. Load VRM 1.0 Character (ZERO external animation files!)
     // ------------------------------------------------------------------
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.register((parser) => new VRMLoaderPlugin(parser));
+
     let activeVrm = null;
     let vrmFaceSplit = null;
-    let vrmMixer = null;
-    let vrmRestHipsY = 0.92;
-    let mixamoGltf = null;
-    const retargetedActions = {};
-    let currentMocapName = null;
+    let vrmBlinkL = [];
+    let vrmBlinkR = [];
+    let vrmMouthMap = {};
+    let restHipsY = 0.92;
+    let thighLen = 0.42;
+    let shinLen = 0.42;
     let isDisposed = false;
 
     const lookAtTarget = new THREE.Object3D();
     lookAtTarget.position.set(0, 1.4, 3.0);
     scene.add(lookAtTarget);
-
-    function retargetMixamoClipToVrm(clip, sourceGltf, vrm) {
-      sourceGltf.scene.updateMatrixWorld(true);
-      const nodeByCleanName = new Map();
-      sourceGltf.scene.traverse((obj) => {
-        if (obj.name) nodeByCleanName.set(stripColon(obj.name), obj);
-      });
-
-      const mixamoHipsNode = nodeByCleanName.get('mixamorigHips');
-      const vrmHipsNode = vrm.humanoid?.getNormalizedBoneNode('hips');
-      if (!mixamoHipsNode || !vrmHipsNode) return null;
-
-      const mixamoHipsWorldPos = new THREE.Vector3();
-      mixamoHipsNode.getWorldPosition(mixamoHipsWorldPos);
-      const mixamoHipsHeight = Math.max(0.1, Math.abs(mixamoHipsWorldPos.y));
-      const hipsScale = vrmRestHipsY / mixamoHipsHeight;
-      const isVrm0 = vrm.meta?.metaVersion === '0';
-
-      const tracks = [];
-      const restRotInv = new THREE.Quaternion();
-      const parentRestWorldRot = new THREE.Quaternion();
-      const q = new THREE.Quaternion();
-
-      for (const tr of clip.tracks) {
-        const dotIdx = tr.name.lastIndexOf('.');
-        if (dotIdx < 0) continue;
-        const rawNodeName = tr.name.slice(0, dotIdx);
-        const prop = tr.name.slice(dotIdx + 1);
-        const cleanName = stripColon(rawNodeName);
-        const vrmBoneName = MIXAMO_TO_VRM[cleanName];
-        if (!vrmBoneName) continue;
-
-        const vrmNode = vrm.humanoid.getNormalizedBoneNode(vrmBoneName);
-        const srcNode = nodeByCleanName.get(cleanName);
-        if (!vrmNode || !srcNode || !srcNode.parent) continue;
-
-        if (tr instanceof THREE.QuaternionKeyframeTrack && prop === 'quaternion') {
-          srcNode.getWorldQuaternion(restRotInv).invert();
-          srcNode.parent.getWorldQuaternion(parentRestWorldRot);
-          const outValues = new Float32Array(tr.values.length);
-          for (let i = 0; i < tr.values.length; i += 4) {
-            q.fromArray(tr.values, i);
-            q.premultiply(parentRestWorldRot).multiply(restRotInv);
-            if (isVrm0) {
-              q.x = -q.x;
-              q.z = -q.z;
-            }
-            q.toArray(outValues, i);
-          }
-          tracks.push(new THREE.QuaternionKeyframeTrack(`${vrmNode.name}.quaternion`, tr.times, outValues));
-        } else if (tr instanceof THREE.VectorKeyframeTrack && prop === 'position' && vrmBoneName === 'hips') {
-          // Keep vertical bounce scaled to VRM leg length; zero horizontal drift so character stays on stage!
-          const outValues = new Float32Array(tr.values.length);
-          const baseX = tr.values[0];
-          const baseY = tr.values[1];
-          const baseZ = tr.values[2];
-          for (let i = 0; i < tr.values.length; i += 3) {
-            const dx = (tr.values[i] - baseX) * hipsScale * 0.25;
-            const dy = vrmRestHipsY + (tr.values[i + 1] - baseY) * hipsScale;
-            const dz = (tr.values[i + 2] - baseZ) * hipsScale * 0.15;
-            outValues[i] = isVrm0 ? -dx : dx;
-            outValues[i + 1] = Math.max(0.45, dy);
-            outValues[i + 2] = isVrm0 ? -dz : dz;
-          }
-          tracks.push(new THREE.VectorKeyframeTrack(`${vrmNode.name}.position`, tr.times, outValues));
-        }
-      }
-
-      return new THREE.AnimationClip(`vrm_${clip.name}`, clip.duration, tracks);
-    }
-
-    function buildRetargetedClipsIfReady() {
-      if (!activeVrm || !mixamoGltf) return;
-      vrmMixer = new THREE.AnimationMixer(activeVrm.scene);
-      for (const k of Object.keys(retargetedActions)) delete retargetedActions[k];
-
-      for (const clip of mixamoGltf.animations) {
-        const retargeted = retargetMixamoClipToVrm(clip, mixamoGltf, activeVrm);
-        if (retargeted) {
-          const act = vrmMixer.clipAction(retargeted);
-          act.enabled = true;
-          retargetedActions[clip.name] = act;
-        }
-      }
-      currentMocapName = null;
-      onStatus?.(`POC-6 준비 완료: VRM + Mixamo ${Object.keys(retargetedActions).length}클립 리타겟팅 완료`);
-    }
-
-    function playMocapClip(name, fadeSec = 0.30, timeScale = 1.0) {
-      if (!vrmMixer || !retargetedActions[name]) return;
-      const nextAct = retargetedActions[name];
-      nextAct.timeScale = timeScale;
-      if (currentMocapName === name) return;
-
-      const prevAct = currentMocapName ? retargetedActions[currentMocapName] : null;
-      nextAct.reset().setEffectiveWeight(1).play();
-      if (prevAct && prevAct !== nextAct) {
-        prevAct.crossFadeTo(nextAct, fadeSec, true);
-      }
-      currentMocapName = name;
-    }
-
-    // ------------------------------------------------------------------
-    // 3. Code-Driven Procedural VRM 1.0 Motion Engine (Spring-Damped + Fingers!)
-    // ------------------------------------------------------------------
-    const procQuatState = new Map(); // boneName -> THREE.Quaternion (smoothly slerped)
-    let procHipsY = 0.92;
-    let procHipsX = 0;
-    const _euler = new THREE.Euler(0, 0, 0, 'XYZ');
-    const _targetQ = new THREE.Quaternion();
-
-    const ALL_PROC_BONES = [
-      'hips', 'spine', 'chest', 'upperChest', 'neck', 'head',
-      'leftShoulder', 'leftUpperArm', 'leftLowerArm', 'leftHand',
-      'rightShoulder', 'rightUpperArm', 'rightLowerArm', 'rightHand',
-      'leftUpperLeg', 'leftLowerLeg', 'leftFoot',
-      'rightUpperLeg', 'rightLowerLeg', 'rightFoot',
-      'leftThumbProximal', 'leftIndexProximal', 'leftMiddleProximal', 'leftRingProximal', 'leftLittleProximal',
-      'rightThumbProximal', 'rightIndexProximal', 'rightMiddleProximal', 'rightRingProximal', 'rightLittleProximal',
-    ];
-
-    function setHandGrip(poseMap, side, style) {
-      const sign = side === 'left' ? 1 : -1;
-      const p = (f) => `${side}${f}Proximal`;
-      if (style === 'open') {
-        poseMap[p('Thumb')] = [0, 0, sign * 0.10];
-        poseMap[p('Index')] = [0, 0, sign * -0.06];
-        poseMap[p('Middle')] = [0, 0, sign * -0.08];
-        poseMap[p('Ring')] = [0, 0, sign * -0.10];
-        poseMap[p('Little')] = [0, 0, sign * -0.12];
-      } else if (style === 'point') {
-        poseMap[p('Thumb')] = [0, sign * 0.45, sign * 0.35];
-        poseMap[p('Index')] = [0, 0, 0]; // extended straight!
-        poseMap[p('Middle')] = [0, 0, sign * 1.15];
-        poseMap[p('Ring')] = [0, 0, sign * 1.22];
-        poseMap[p('Little')] = [0, 0, sign * 1.25];
-      } else if (style === 'fist') {
-        poseMap[p('Thumb')] = [0, sign * 0.55, sign * 0.45];
-        poseMap[p('Index')] = [0, 0, sign * 1.18];
-        poseMap[p('Middle')] = [0, 0, sign * 1.22];
-        poseMap[p('Ring')] = [0, 0, sign * 1.25];
-        poseMap[p('Little')] = [0, 0, sign * 1.25];
-      } else {
-        // relaxed natural curve
-        poseMap[p('Thumb')] = [0, sign * 0.15, sign * 0.12];
-        poseMap[p('Index')] = [0, 0, sign * 0.28];
-        poseMap[p('Middle')] = [0, 0, sign * 0.36];
-        poseMap[p('Ring')] = [0, 0, sign * 0.44];
-        poseMap[p('Little')] = [0, 0, sign * 0.50];
-      }
-    }
-
-    function evaluateCodePose(poseId, t) {
-      const p = {};
-      let hipsYOffset = 0;
-      let hipsXOffset = 0;
-      const breath = Math.sin(t * 2.4);
-
-      if (poseId === 'talk') {
-        hipsXOffset = Math.sin(t * 1.1) * 0.03;
-        p.hips = [0, Math.sin(t * 1.1) * 0.08, Math.sin(t * 1.1) * -0.03];
-        p.spine = [0.03 + breath * 0.02, Math.sin(t * 1.5) * 0.06, Math.sin(t * 1.1) * 0.04];
-        p.chest = [breath * 0.02, Math.cos(t * 1.8) * 0.05, 0];
-        p.head = [Math.sin(t * 5.2) * 0.06, Math.sin(t * 1.6) * 0.09, Math.cos(t * 2.3) * 0.05];
-        p.leftUpperArm = [-0.20 + Math.sin(t * 3.1) * 0.12, 0.15, -1.08 + Math.cos(t * 2.4) * 0.08];
-        p.leftLowerArm = [0, 0.85 + Math.sin(t * 3.1) * 0.25, 0];
-        p.leftHand = [0.15, 0.2, 0.15];
-        p.rightUpperArm = [-0.28 + Math.cos(t * 3.6) * 0.16, -0.18, 1.02 - Math.sin(t * 2.9) * 0.12];
-        p.rightLowerArm = [0, -0.95 - Math.cos(t * 3.6) * 0.30, 0];
-        p.rightHand = [0.18, -0.22, -0.18];
-        setHandGrip(p, 'left', 'relaxed');
-        setHandGrip(p, 'right', 'open');
-      } else if (poseId === 'point') {
-        // Confident decisive point: left hand on hip, right arm pointing forward with extended index finger!
-        hipsXOffset = -0.04;
-        p.hips = [0.04, -0.18, 0.05];
-        p.spine = [0.09 + breath * 0.015, 0.12, -0.04];
-        p.chest = [0.05, 0.10, 0];
-        p.head = [-0.04 + Math.sin(t * 6.0) * 0.04, -0.08, -0.06];
-        p.leftShoulder = [0, 0, 0.10];
-        p.leftUpperArm = [0.12, -0.25, -0.88];
-        p.leftLowerArm = [0, 1.48, 0];
-        p.leftHand = [0, 0, -0.45];
-        p.rightShoulder = [0, 0.18, -0.08];
-        p.rightUpperArm = [-1.18 + Math.sin(t * 7.5) * 0.08, -0.12, 0.18];
-        p.rightLowerArm = [0, -0.16 + Math.sin(t * 7.5) * 0.06, 0];
-        p.rightHand = [-0.1, 0, 0];
-        p.leftUpperLeg = [0.06, 0, 0.07];
-        p.rightUpperLeg = [-0.08, 0, -0.05];
-        setHandGrip(p, 'left', 'fist');
-        setHandGrip(p, 'right', 'point');
-      } else if (poseId === 'shock') {
-        // Recoil backward, raised shoulders, both hands flying up near cheeks with wide open fingers!
-        const jitter = Math.sin(t * 28) * 0.025;
-        hipsYOffset = -0.04;
-        p.hips = [-0.08, 0, jitter];
-        p.spine = [-0.14, 0, -jitter];
-        p.chest = [-0.08, 0, 0];
-        p.head = [-0.08 + jitter * 1.5, Math.sin(t * 14) * 0.05, jitter * 1.2];
-        p.leftShoulder = [0, 0, -0.24];
-        p.rightShoulder = [0, 0, 0.24];
-        p.leftUpperArm = [-0.72, 0.42, -0.62];
-        p.leftLowerArm = [0, 1.58, 0];
-        p.leftHand = [0.25, 0.2, -0.15];
-        p.rightUpperArm = [-0.72, -0.42, 0.62];
-        p.rightLowerArm = [0, -1.58, 0];
-        p.rightHand = [0.25, -0.2, 0.15];
-        p.leftUpperLeg = [0.18, 0, 0.06];
-        p.leftLowerLeg = [-0.28, 0, 0];
-        p.rightUpperLeg = [0.18, 0, -0.06];
-        p.rightLowerLeg = [-0.28, 0, 0];
-        setHandGrip(p, 'left', 'open');
-        setHandGrip(p, 'right', 'open');
-      } else if (poseId === 'shrug') {
-        // Cute pleading shrug: raised shoulders, elbows in, palms up, head tilt!
-        const bounce = Math.sin(t * 4.2);
-        hipsYOffset = bounce * 0.018;
-        p.spine = [0.04, 0, Math.sin(t * 2.1) * 0.06];
-        p.head = [0.06, Math.sin(t * 2.1) * 0.10, 0.16 + Math.sin(t * 2.1) * 0.06];
-        p.leftShoulder = [0, 0, -0.26 - bounce * 0.05];
-        p.rightShoulder = [0, 0, 0.26 + bounce * 0.05];
-        p.leftUpperArm = [-0.18, 0.25, -0.82];
-        p.leftLowerArm = [0.35, 1.22, 0.25];
-        p.leftHand = [-0.45, 0.25, 0.25];
-        p.rightUpperArm = [-0.18, -0.25, 0.82];
-        p.rightLowerArm = [0.35, -1.22, -0.25];
-        p.rightHand = [-0.45, -0.25, -0.25];
-        setHandGrip(p, 'left', 'open');
-        setHandGrip(p, 'right', 'open');
-      } else if (poseId === 'cheer') {
-        // Energetic rhythmic jump + both arms pumping skyward!
-        const hopPhase = Math.abs(Math.sin(t * 6.2));
-        const pump = Math.sin(t * 12.4);
-        hipsYOffset = hopPhase * 0.13 - 0.02;
-        p.hips = [0.04, Math.sin(t * 3.1) * 0.10, 0];
-        p.spine = [-0.06, 0, Math.sin(t * 6.2) * 0.05];
-        p.head = [-0.08, 0, Math.sin(t * 6.2) * 0.08];
-        p.leftUpperArm = [-0.35, 0.1, -0.22 + pump * 0.16];
-        p.leftLowerArm = [0, 0.28 + pump * 0.12, 0];
-        p.rightUpperArm = [-0.35, -0.1, 0.22 - pump * 0.16];
-        p.rightLowerArm = [0, -0.28 - pump * 0.12, 0];
-        p.leftUpperLeg = [hopPhase * 0.25, 0, 0.05];
-        p.leftLowerLeg = [-hopPhase * 0.45, 0, 0];
-        p.rightUpperLeg = [hopPhase * 0.25, 0, -0.05];
-        p.rightLowerLeg = [-hopPhase * 0.45, 0, 0];
-        setHandGrip(p, 'left', 'open');
-        setHandGrip(p, 'right', 'open');
-      } else if (poseId === 'walk_code') {
-        // Pure procedural 2-legged walk cycle to directly compare against Mixamo mocap walk!
-        const w = t * 6.4;
-        const s = Math.sin(w);
-        const c = Math.cos(w);
-        hipsYOffset = -Math.abs(s) * 0.045 + 0.015;
-        hipsXOffset = c * 0.025;
-        p.hips = [0.04, s * 0.10, c * 0.04];
-        p.spine = [0.05, -s * 0.12, -c * 0.03];
-        p.head = [-0.03, s * 0.04, 0];
-        // Legs: opposite swing + knee bend on swing-through
-        p.leftUpperLeg = [s * 0.52, 0, 0.02];
-        p.leftLowerLeg = [-Math.max(0, -c) * 0.82 - 0.06, 0, 0];
-        p.leftFoot = [Math.max(0, c) * 0.24, 0, 0];
-        p.rightUpperLeg = [-s * 0.52, 0, -0.02];
-        p.rightLowerLeg = [-Math.max(0, c) * 0.82 - 0.06, 0, 0];
-        p.rightFoot = [Math.max(0, -c) * 0.24, 0, 0];
-        // Opposite arm swing
-        p.leftUpperArm = [-s * 0.42, 0, -1.24];
-        p.leftLowerArm = [0, 0.25 + Math.max(0, s) * 0.35, 0];
-        p.rightUpperArm = [s * 0.42, 0, 1.24];
-        p.rightLowerArm = [0, -0.25 - Math.max(0, -s) * 0.35, 0];
-        setHandGrip(p, 'left', 'relaxed');
-        setHandGrip(p, 'right', 'relaxed');
-      }
-      return { bones: p, hipsYOffset, hipsXOffset };
-    }
-
-    function applyCodePoseToVrm(poseId, t, dt, fadeSec, bonesFilter = null) {
-      if (!activeVrm?.humanoid) return;
-      const { bones, hipsYOffset, hipsXOffset } = evaluateCodePose(poseId, t);
-      const smooth = 1 - Math.exp(-dt / Math.max(0.05, fadeSec * 0.35));
-
-      const targetList = bonesFilter || ALL_PROC_BONES;
-      for (const boneName of targetList) {
-        const node = activeVrm.humanoid.getNormalizedBoneNode(boneName);
-        if (!node) continue;
-        const rot = bones[boneName] || [0, 0, 0];
-        _euler.set(rot[0], rot[1], rot[2], 'XYZ');
-        _targetQ.setFromEuler(_euler);
-
-        if (!procQuatState.has(boneName)) {
-          procQuatState.set(boneName, node.quaternion.clone());
-        }
-        const curQ = procQuatState.get(boneName);
-        curQ.slerp(_targetQ, smooth);
-        node.quaternion.copy(curQ);
-      }
-
-      if (!bonesFilter) {
-        const hipsNode = activeVrm.humanoid.getNormalizedBoneNode('hips');
-        if (hipsNode) {
-          procHipsY = lerp(procHipsY, vrmRestHipsY + hipsYOffset, smooth);
-          procHipsX = lerp(procHipsX, hipsXOffset, smooth);
-          hipsNode.position.set(procHipsX, procHipsY, 0);
-        }
-      }
-    }
-
-    // Hybrid Upper-Body Code Overlay on top of Mocap Base!
-    function applyHybridOverlay(overlayId, t, dt, fadeSec) {
-      if (!activeVrm?.humanoid) return;
-      const smooth = 1 - Math.exp(-dt / Math.max(0.05, fadeSec * 0.35));
-      const p = {};
-      if (overlayId === 'wave') {
-        p.rightShoulder = [0, 0, 0.14];
-        p.rightUpperArm = [-0.45, -0.15, 0.38];
-        p.rightLowerArm = [0, -1.15, -0.45 + Math.sin(t * 10.5) * 0.42];
-        p.rightHand = [0, 0, Math.sin(t * 10.5) * 0.25];
-        setHandGrip(p, 'right', 'open');
-      } else if (overlayId === 'point') {
-        p.rightShoulder = [0, 0.16, -0.06];
-        p.rightUpperArm = [-1.15 + Math.sin(t * 7.0) * 0.08, -0.10, 0.18];
-        p.rightLowerArm = [0, -0.16, 0];
-        p.rightHand = [-0.08, 0, 0];
-        setHandGrip(p, 'right', 'point');
-      } else if (overlayId === 'cheer') {
-        const pump = Math.sin(t * 10.0);
-        p.leftUpperArm = [-0.35, 0.1, -0.22 + pump * 0.16];
-        p.leftLowerArm = [0, 0.28, 0];
-        p.rightUpperArm = [-0.35, -0.1, 0.22 - pump * 0.16];
-        p.rightLowerArm = [0, -0.28, 0];
-        setHandGrip(p, 'left', 'open');
-        setHandGrip(p, 'right', 'open');
-      }
-
-      for (const [boneName, rot] of Object.entries(p)) {
-        const node = activeVrm.humanoid.getNormalizedBoneNode(boneName);
-        if (!node) continue;
-        _euler.set(rot[0], rot[1], rot[2], 'XYZ');
-        _targetQ.setFromEuler(_euler);
-        if (!procQuatState.has(`hyb_${boneName}`)) {
-          procQuatState.set(`hyb_${boneName}`, node.quaternion.clone());
-        }
-        const curQ = procQuatState.get(`hyb_${boneName}`);
-        curQ.slerp(_targetQ, smooth);
-        node.quaternion.copy(curQ);
-      }
-    }
-
-    // ------------------------------------------------------------------
-    // 4. Load VRM 1.0 Heroine (with Eye/Brow Split) & Xbot.glb Mixamo Source
-    // ------------------------------------------------------------------
-    const gltfLoader = new GLTFLoader();
-    gltfLoader.register((parser) => new VRMLoaderPlugin(parser));
 
     function applyGoldenHourVrmGrade(root) {
       const warmTint = new THREE.Color('#e9c7b0');
@@ -610,16 +241,26 @@ export default {
         vrm.scene.traverse((obj) => { obj.frustumCulled = false; });
         if (vrm.lookAt) vrm.lookAt.target = lookAtTarget;
 
-        const hipsNode = vrm.humanoid?.getNormalizedBoneNode('hips');
-        if (hipsNode) {
-          vrm.scene.updateMatrixWorld(true);
-          const hp = new THREE.Vector3();
-          hipsNode.getWorldPosition(hp);
-          vrmRestHipsY = Math.max(0.5, hp.y);
-          procHipsY = vrmRestHipsY;
+        // Measure actual leg segment lengths for exact mathematical floor grounding!
+        vrm.scene.updateMatrixWorld(true);
+        const hp = new THREE.Vector3();
+        const ul = new THREE.Vector3();
+        const ll = new THREE.Vector3();
+        const ft = new THREE.Vector3();
+        const hNode = vrm.humanoid?.getNormalizedBoneNode('hips');
+        const ulNode = vrm.humanoid?.getNormalizedBoneNode('leftUpperLeg');
+        const llNode = vrm.humanoid?.getNormalizedBoneNode('leftLowerLeg');
+        const ftNode = vrm.humanoid?.getNormalizedBoneNode('leftFoot');
+        if (hNode) { hNode.getWorldPosition(hp); restHipsY = Math.max(0.5, hp.y); }
+        if (ulNode && llNode && ftNode) {
+          ulNode.getWorldPosition(ul);
+          llNode.getWorldPosition(ll);
+          ftNode.getWorldPosition(ft);
+          thighLen = Math.max(0.2, ul.distanceTo(ll));
+          shinLen = Math.max(0.2, ll.distanceTo(ft));
         }
 
-        // Separate eye/brow channels (proven in POC-3 v4)
+        // Extract decoupled Eye/Brow + Wink + Mouth targets
         const split = { happy: [], angry: [], surprised: [], sad: [] };
         const mapPatterns = {
           happy: ['Fcl_BRW_Joy', 'Fcl_EYE_Joy'],
@@ -627,9 +268,18 @@ export default {
           surprised: ['Fcl_BRW_Surprised', 'Fcl_EYE_Surprised', 'Fcl_EYE_Spread'],
           sad: ['Fcl_BRW_Sorrow', 'Fcl_EYE_Sorrow'],
         };
+        vrmBlinkL = [];
+        vrmBlinkR = [];
+        vrmMouthMap = {};
+
         vrm.scene.traverse((obj) => {
           if (!obj.isMesh || !obj.morphTargetDictionary || !obj.morphTargetInfluences) return;
           for (const [mName, idx] of Object.entries(obj.morphTargetDictionary)) {
+            if (mName.endsWith('Fcl_EYE_Close_L')) vrmBlinkL.push({ mesh: obj, idx });
+            if (mName.endsWith('Fcl_EYE_Close_R')) vrmBlinkR.push({ mesh: obj, idx });
+            for (const mk of ['Fcl_MTH_Joy', 'Fcl_MTH_Angry', 'Fcl_MTH_Surprised', 'Fcl_MTH_Sorrow', 'Fcl_MTH_A', 'Fcl_MTH_I', 'Fcl_MTH_O']) {
+              if (mName.endsWith(mk)) vrmMouthMap[mk] = { mesh: obj, idx };
+            }
             for (const [emo, patterns] of Object.entries(mapPatterns)) {
               if (patterns.some((p) => mName.endsWith(p))) {
                 split[emo].push({
@@ -646,31 +296,464 @@ export default {
 
         scene.add(vrm.scene);
         activeVrm = vrm;
-        procQuatState.clear();
-        buildRetargetedClipsIfReady();
+        boneQuats.clear();
+        onStatus?.(`POC-6 v2 준비 완료: ${label} (100% 순수 코드 연기)`);
       });
     }
 
     loadVrmFromUrl('./assets/models/vrm-hero.vrm', 'VRM1_Constraint_Twist_Sample.vrm');
 
-    // Load Xbot.glb purely as a Mixamo motion library (NOT added to scene!)
-    const mixamoLoader = new GLTFLoader();
-    mixamoLoader.load('./assets/models/Xbot.glb', (gltf) => {
-      if (isDisposed) return;
-      mixamoGltf = gltf;
-      buildRetargetedClipsIfReady();
-    });
+    // ------------------------------------------------------------------
+    // 3. Gimbal-Free Character-Space Quaternion Pose Engine
+    //    Canonical VRM 1.0 normalized frame: +X=Left, +Y=Up, +Z=Forward
+    // ------------------------------------------------------------------
+    const _axisX = new THREE.Vector3(1, 0, 0);
+    const _axisY = new THREE.Vector3(0, 1, 0);
+    const _axisZ = new THREE.Vector3(0, 0, 1);
+    const _qa = new THREE.Quaternion();
+    const _qb = new THREE.Quaternion();
+    const _qc = new THREE.Quaternion();
+    const boneQuats = new Map();
+
+    // Compose torso/head rotation in character space: Yaw(Y) -> Pitch(X, +=nod down) -> Roll(Z)
+    function makeBodyQ(pitchDeg, yawDeg, rollDeg) {
+      _qa.setFromAxisAngle(_axisY, yawDeg * DEG);
+      _qb.setFromAxisAngle(_axisX, pitchDeg * DEG);
+      _qc.setFromAxisAngle(_axisZ, rollDeg * DEG);
+      return new THREE.Quaternion().copy(_qa).multiply(_qb).multiply(_qc);
+    }
+
+    // Compose upper arm from canonical T-pose:
+    //   downDeg: 0 = T-pose, 75 = relaxed down at side, -45 = raised above head!
+    //   fwdDeg:  + = swing arm forward (+Z), - = swing backward
+    //   twistDeg: axial roll around arm
+    function makeUpperArmQ(side, downDeg, fwdDeg, twistDeg = 0) {
+      const s = side === 'left' ? -1 : 1; // left uses -Z to lower & -Y to swing forward
+      _qa.setFromAxisAngle(_axisY, s * fwdDeg * DEG);
+      _qb.setFromAxisAngle(_axisZ, s * downDeg * DEG);
+      _qc.setFromAxisAngle(_axisX, twistDeg * DEG);
+      return new THREE.Quaternion().copy(_qa).multiply(_qb).multiply(_qc);
+    }
+
+    // Forearm bend from straight arm: bendDeg >= 0 always bends toward +Z (inward/forward)!
+    function makeForearmQ(side, bendDeg, supinateDeg = 0) {
+      const s = side === 'left' ? -1 : 1;
+      _qa.setFromAxisAngle(_axisY, s * bendDeg * DEG);
+      _qb.setFromAxisAngle(_axisX, supinateDeg * DEG);
+      return new THREE.Quaternion().copy(_qa).multiply(_qb);
+    }
+
+    function makeHandQ(side, flexDeg, tiltDeg = 0) {
+      const s = side === 'left' ? -1 : 1;
+      _qa.setFromAxisAngle(_axisY, s * flexDeg * DEG);
+      _qb.setFromAxisAngle(_axisZ, s * tiltDeg * DEG);
+      return new THREE.Quaternion().copy(_qa).multiply(_qb);
+    }
+
+    // Leg in canonical frame (+X=Left, +Y=Up, +Z=Forward):
+    //   thighFwdDeg: + = lifts thigh forward (+Z) -> negative X rotation!
+    //   kneeBendDeg: + = bends knee backward -> positive X rotation!
+    function makeLegQ(thighFwdDeg, splayDeg = 0, yawDeg = 0) {
+      _qa.setFromAxisAngle(_axisY, yawDeg * DEG);
+      _qb.setFromAxisAngle(_axisZ, splayDeg * DEG);
+      _qc.setFromAxisAngle(_axisX, -thighFwdDeg * DEG);
+      return new THREE.Quaternion().copy(_qa).multiply(_qb).multiply(_qc);
+    }
+
+    function makeKneeQ(kneeBendDeg) {
+      return new THREE.Quaternion().setFromAxisAngle(_axisX, kneeBendDeg * DEG);
+    }
+
+    // Counter-rotate ankle so foot sole stays FLAT on Y = 0!
+    function makeFootQ(thighFwdDeg, kneeBendDeg, extraPitchDeg = 0) {
+      const flatDeg = thighFwdDeg - kneeBendDeg + extraPitchDeg;
+      return new THREE.Quaternion().setFromAxisAngle(_axisX, -flatDeg * DEG);
+    }
+
+    // Detailed finger choreography helper (relaxed, open, fist, point, peace/V, hairTuck)
+    function setFingerCurl(pose, side, thumb, index, middle, ring, little, splay = 0) {
+      const sign = side === 'left' ? 1 : -1;
+      const setF = (name, deg, zSpread = 0) => {
+        pose[`${side}${name}Proximal`] = new THREE.Quaternion().setFromEuler(
+          new THREE.Euler(0, sign * zSpread * DEG, sign * deg * DEG, 'XYZ')
+        );
+        if (name !== 'Thumb') {
+          pose[`${side}${name}Intermediate`] = new THREE.Quaternion().setFromAxisAngle(_axisZ, sign * deg * 0.9 * DEG);
+          pose[`${side}${name}Distal`] = new THREE.Quaternion().setFromAxisAngle(_axisZ, sign * deg * 0.65 * DEG);
+        } else {
+          pose[`${side}${name}Distal`] = new THREE.Quaternion().setFromAxisAngle(_axisZ, sign * deg * 0.55 * DEG);
+        }
+      };
+      setF('Thumb', thumb, 20);
+      setF('Index', index, splay);
+      setF('Middle', middle, -splay * 0.3);
+      setF('Ring', ring, -splay * 0.6);
+      setF('Little', little, -splay);
+    }
+
+    function applyHandPreset(pose, side, style) {
+      if (style === 'peace') {
+        // Iconic cute V peace sign!
+        setFingerCurl(pose, side, 62, 0, 0, 78, 82, 18);
+      } else if (style === 'point') {
+        setFingerCurl(pose, side, 65, 0, 78, 82, 85, 0);
+      } else if (style === 'fist') {
+        setFingerCurl(pose, side, 68, 78, 82, 85, 86, 0);
+      } else if (style === 'open') {
+        setFingerCurl(pose, side, 8, -4, -5, -6, -8, 10);
+      } else if (style === 'hair') {
+        // Delicate curved fingers brushing hair behind ear
+        setFingerCurl(pose, side, 18, 20, 26, 30, 34, 4);
+      } else if (style === 'think') {
+        setFingerCurl(pose, side, 25, 12, 65, 72, 76, 0);
+      } else {
+        setFingerCurl(pose, side, 20, 18, 24, 30, 36, 2);
+      }
+    }
 
     // ------------------------------------------------------------------
-    // 5. POC-6 Interactive Animation Control HUD (Mounted inside #phone-frame)
+    // 4. 5-Beat Pure-Code Acting Choreography (14.0s Continuous Performance)
     // ------------------------------------------------------------------
-    let uiMode = 'auto'; // 'auto' | 'mocap' | 'code' | 'hybrid'
-    let selectedMocap = 'walk';
-    let selectedCode = 'point';
-    let selectedHybrid = 'walk_wave';
-    let fadeSec = 0.30;
+    function evaluateFullActing(t) {
+      const pose = {};
+      let hipsX = 0;
+      let hipsZ = 0;
+      let jumpY = 0;
+      let footL = { thigh: 0, knee: 0, splay: 3, extra: 0 };
+      let footR = { thigh: 0, knee: 0, splay: -3, extra: 0 };
+      let emo = { happy: 0, angry: 0, surprised: 0, sad: 0, winkL: 0, winkR: 0, mouthJoy: 0, mouthO: 0, mouthA: 0, mouthSorrow: 0, mouthAngry: 0 };
+      let lookTarget = [0, 1.42, 3.0];
+
+      // Subtle continuous breathing so the character always feels alive
+      const breath = Math.sin(t * 2.5);
+
+      // ---------------------------------------------------------------
+      // BEAT 1 (0.0 – 2.6s): Confident Contrapposto Entry & Hair Tuck
+      // ---------------------------------------------------------------
+      if (t < 2.6) {
+        const lt = t;
+        const sway = Math.sin(lt * 1.9);
+        const tuck = evalKeys(lt, [
+          [0.0, 0.0],
+          [0.55, 0.15, easeInOutCubic],
+          [1.25, 1.0, easeOutBack],
+          [1.90, 0.92, smoothstep],
+          [2.55, 0.15, easeInOutCubic],
+        ]);
+        const wristLag = evalKeys(lt - 0.12, [
+          [0.0, 0.0],
+          [1.25, 1.0, smoothstep],
+          [2.0, 0.5, smoothstep],
+          [2.55, 0.0, smoothstep],
+        ]);
+
+        hipsX = lerp(-0.045, 0.02, smoothstep(lt / 2.2));
+        pose.hips = makeBodyQ(2, -10 + sway * 5, 6.5);
+        pose.spine = makeBodyQ(3 + breath * 1.2, 6, -4.5);
+        pose.chest = makeBodyQ(breath * 1.5, 6, -3.0);
+        pose.neck = makeBodyQ(2, 4, -3);
+        pose.head = makeBodyQ(
+          evalKeys(lt, [[0.0, 4], [1.1, 2], [1.5, 6], [2.4, 2]]),
+          evalKeys(lt, [[0.0, 10], [1.2, -12], [2.1, 6]]),
+          evalKeys(lt, [[0.0, -4], [1.2, 11], [2.2, 5]])
+        );
+
+        // Left hand resting sassily on hip
+        pose.leftShoulder = makeBodyQ(0, 0, -4);
+        pose.leftUpperArm = makeUpperArmQ('left', 58, -10, 12);
+        pose.leftLowerArm = makeForearmQ('left', 82, 0);
+        pose.leftHand = makeHandQ('left', -24, 15);
+        applyHandPreset(pose, 'left', 'fist');
+
+        // Right hand gracefully rises near ear to tuck hair behind ear (with wrist follow-through!)
+        pose.rightShoulder = makeBodyQ(0, 0, lerp(0, 12, tuck));
+        pose.rightUpperArm = makeUpperArmQ('right', lerp(74, 22, tuck), lerp(8, 48, tuck), lerp(0, -18, tuck));
+        pose.rightLowerArm = makeForearmQ('right', lerp(18, 124, tuck), lerp(0, 40, wristLag));
+        pose.rightHand = makeHandQ('right', lerp(0, -28, wristLag), lerp(0, 18, wristLag));
+        applyHandPreset(pose, 'right', tuck > 0.35 ? 'hair' : 'relaxed');
+
+        // Contrapposto legs (one straight supporting, one slightly forward relaxed)
+        footL = { thigh: 3, knee: 5, splay: 3, extra: 0 };
+        footR = { thigh: 14, knee: 24, splay: -8, extra: 0 };
+
+        emo.happy = 0.78;
+        emo.mouthJoy = 0.55;
+        // Playful wink right as she finishes tucking hair!
+        emo.winkR = evalKeys(lt, [[1.35, 0], [1.50, 1], [1.95, 1], [2.12, 0]]);
+        lookTarget = [evalKeys(lt, [[0, 0.35], [1.1, -0.2], [1.5, 0]]), 1.44, 3.0];
+      }
+
+      // ---------------------------------------------------------------
+      // BEAT 2 (2.6 – 5.2s): Double-Take Shock (Eyes → Head → Anticipation → Recoil)
+      // ---------------------------------------------------------------
+      else if (t < 5.2) {
+        const lt = t - 2.6;
+        // Double-take timing: anticipation dip (0.55–0.85), violent recoil (0.85–1.35), tremble hold
+        const dip = evalKeys(lt, [[0.0, 0], [0.45, 0], [0.72, 1, easeInOutCubic], [0.95, 0, easeOutCubic]]);
+        const shock = evalKeys(lt, [[0.0, 0], [0.74, 0], [1.02, 1.0, (x) => easeOutBack(x, 2.2)], [2.6, 0.88, smoothstep]]);
+        const tremble = shock > 0.5 ? Math.sin(lt * 34) * 1.4 * Math.max(0.25, 1 - (lt - 1.0) * 0.45) : 0;
+
+        hipsZ = -shock * 0.14 + dip * 0.04;
+        const crouch = dip * 18 + shock * 14;
+        footL = { thigh: crouch + 4, knee: crouch * 1.9 + 6, splay: 5, extra: 0 };
+        footR = { thigh: crouch + 10, knee: crouch * 1.9 + 12, splay: -6, extra: 0 };
+
+        pose.hips = makeBodyQ(dip * 10 - shock * 8, 0, tremble * 0.6);
+        pose.spine = makeBodyQ(dip * 12 - shock * 14, 0, -tremble * 0.5);
+        pose.chest = makeBodyQ(dip * 6 - shock * 8, 0, tremble * 0.4);
+        pose.head = makeBodyQ(
+          evalKeys(lt, [[0.0, 2], [0.4, -2], [0.72, 8], [1.0, -10], [2.4, -4]]) + tremble * 0.8,
+          evalKeys(lt, [[0.0, 0], [0.3, -24], [0.65, -24], [0.92, 0]]),
+          tremble
+        );
+
+        // Shoulders hike up high in shock; both hands flare up near cheeks with splayed fingers!
+        pose.leftShoulder = makeBodyQ(0, 0, -lerp(0, 18, shock));
+        pose.rightShoulder = makeBodyQ(0, 0, lerp(0, 18, shock));
+
+        pose.leftUpperArm = makeUpperArmQ('left', lerp(68, 38, shock), lerp(8, 54, shock) + dip * 22, 0);
+        pose.leftLowerArm = makeForearmQ('left', lerp(24, 108, shock), 15 * shock);
+        pose.leftHand = makeHandQ('left', -20 * shock, 0);
+
+        pose.rightUpperArm = makeUpperArmQ('right', lerp(68, 38, shock), lerp(8, 54, shock) + dip * 22, 0);
+        pose.rightLowerArm = makeForearmQ('right', lerp(24, 108, shock), -15 * shock);
+        pose.rightHand = makeHandQ('right', -20 * shock, 0);
+
+        applyHandPreset(pose, 'left', shock > 0.3 ? 'open' : 'relaxed');
+        applyHandPreset(pose, 'right', shock > 0.3 ? 'open' : 'relaxed');
+
+        emo.surprised = Math.max(0.25, shock);
+        emo.mouthO = shock * 0.85;
+        // Eyes snap to the side BEFORE the head turns!
+        lookTarget = [evalKeys(lt, [[0, 0], [0.18, -1.2], [0.85, -1.0], [1.2, -0.3]]), 1.35, 2.2];
+      }
+
+      // ---------------------------------------------------------------
+      // BEAT 3 (5.2 – 7.8s): Suspicious Deep Crouch & Detective Peek
+      // ---------------------------------------------------------------
+      else if (t < 7.8) {
+        const lt = t - 5.2;
+        const crouchAmt = evalKeys(lt, [[0.0, 0.2], [0.65, 1.0, easeInOutCubic], [2.2, 1.0], [2.6, 0.72, smoothstep]]);
+        const sway = Math.sin(lt * 2.1);
+
+        // Deep grounded squat (feet stay mathematically locked on Y = 0!)
+        const thigh = lerp(8, 52, crouchAmt);
+        const knee = lerp(14, 92, crouchAmt);
+        footL = { thigh: thigh + sway * 3, knee: knee + sway * 3, splay: 8, extra: 0 };
+        footR = { thigh: thigh - sway * 3, knee: knee - sway * 3, splay: -8, extra: 0 };
+        hipsX = sway * 0.04;
+        hipsZ = -0.05 * crouchAmt;
+
+        pose.hips = makeBodyQ(12 * crouchAmt, sway * 8, sway * -3);
+        pose.spine = makeBodyQ(16 * crouchAmt + breath * 1.5, -sway * 5, sway * 2);
+        pose.chest = makeBodyQ(8 * crouchAmt, 0, 0);
+        pose.neck = makeBodyQ(-12 * crouchAmt, 0, 0);
+        pose.head = makeBodyQ(-16 * crouchAmt, Math.sin(lt * 3.1) * 18, Math.cos(lt * 1.6) * 8);
+
+        // Right hand curled under chin in curious detective pose
+        pose.rightShoulder = makeBodyQ(0, 0, 6);
+        pose.rightUpperArm = makeUpperArmQ('right', 48, 52, -12);
+        pose.rightLowerArm = makeForearmQ('right', 112, 20);
+        pose.rightHand = makeHandQ('right', 12, -10);
+        applyHandPreset(pose, 'right', 'think');
+
+        // Left arm braced near knee for balance
+        pose.leftShoulder = makeBodyQ(0, 0, -4);
+        pose.leftUpperArm = makeUpperArmQ('left', 54, 42, 0);
+        pose.leftLowerArm = makeForearmQ('left', 52, 0);
+        pose.leftHand = makeHandQ('left', 10, 0);
+        applyHandPreset(pose, 'left', 'relaxed');
+
+        emo.angry = 0.25;
+        emo.sad = 0.25;
+        emo.mouthSorrow = 0.15;
+        lookTarget = [Math.sin(lt * 3.6) * 1.35, 1.05, 2.5];
+      }
+
+      // ---------------------------------------------------------------
+      // BEAT 4 (7.8 – 10.8s): Wind-Up Angry Point → Tsundere Arm-Cross!
+      // ---------------------------------------------------------------
+      else if (t < 10.8) {
+        const lt = t - 7.8;
+        if (lt < 1.55) {
+          // Anticipation twist back -> explosive lunge pointing straight ahead with index finger!
+          const lunge = evalKeys(lt, [[0.0, -0.35], [0.42, -0.55, easeInOutCubic], [0.72, 1.0, (x) => easeOutBack(x, 2.3)], [1.55, 0.92, smoothstep]]);
+          const armSnap = evalKeys(lt, [[0.0, 0], [0.42, -0.25], [0.72, 1.0, (x) => easeOutBack(x, 2.6)], [1.55, 0.95]]);
+          const twist = lunge * 22;
+
+          hipsZ = lunge * 0.14;
+          footL = { thigh: Math.max(4, -lunge * 10 + 14), knee: Math.max(6, 22), splay: 6, extra: 0 };
+          footR = { thigh: Math.max(6, lunge * 24 + 14), knee: Math.max(10, lunge * 28 + 16), splay: -5, extra: 0 };
+
+          pose.hips = makeBodyQ(lunge * 8, twist, -3);
+          pose.spine = makeBodyQ(lunge * 10, -twist * 0.7, 2);
+          pose.chest = makeBodyQ(lunge * 6, -twist * 0.4, 0);
+          pose.head = makeBodyQ(-6 + Math.sin(lt * 10) * 1.5, -twist * 0.3, -4);
+
+          // Left hand fist on hip
+          pose.leftUpperArm = makeUpperArmQ('left', 56, -12, 0);
+          pose.leftLowerArm = makeForearmQ('left', 82, 0);
+          applyHandPreset(pose, 'left', 'fist');
+
+          // Right arm winds back then snaps forward pointing!
+          pose.rightShoulder = makeBodyQ(0, armSnap * 14, 0);
+          pose.rightUpperArm = makeUpperArmQ('right', lerp(66, 8, Math.max(0, armSnap)), lerp(10, 88, Math.max(0, armSnap)), 0);
+          pose.rightLowerArm = makeForearmQ('right', lerp(75, 10, Math.max(0, armSnap)), 0);
+          pose.rightHand = makeHandQ('right', evalKeys(lt, [[0.0, 15], [0.42, 35], [0.74, -8], [1.4, 0]]), 0);
+          applyHandPreset(pose, 'right', armSnap > 0.3 ? 'point' : 'fist');
+
+          emo.angry = 0.92;
+          emo.mouthAngry = 0.55;
+          emo.mouthA = evalKeys(lt, [[0.65, 0], [0.85, 0.75], [1.3, 0.35]]);
+          lookTarget = [0, 1.38, 3.0];
+        } else {
+          // Snap back into classic Tsundere crossed arms ("흥!") + head turned away!
+          const tl = lt - 1.55;
+          const cross = evalKeys(tl, [[0.0, 0], [0.38, 1.0, (x) => easeOutBack(x, 1.8)], [1.45, 1.0]]);
+          hipsX = -0.03 * cross;
+          footL = { thigh: 6, knee: 10, splay: 4, extra: 0 };
+          footR = { thigh: 14, knee: 24, splay: -8, extra: 0 };
+
+          pose.hips = makeBodyQ(0, -14 * cross, 5 * cross);
+          pose.spine = makeBodyQ(-4 * cross, 6 * cross, -3 * cross);
+          pose.chest = makeBodyQ(-5 * cross, 6 * cross, 0);
+          // Turn head huffily away with slight chin lift!
+          pose.head = makeBodyQ(-10 * cross, -34 * cross, 7 * cross);
+
+          // Crossed arms over chest
+          pose.leftShoulder = makeBodyQ(0, -10 * cross, -6 * cross);
+          pose.leftUpperArm = makeUpperArmQ('left', lerp(56, 48, cross), lerp(0, 62, cross), 12 * cross);
+          pose.leftLowerArm = makeForearmQ('left', lerp(60, 108, cross), 0);
+          applyHandPreset(pose, 'left', 'fist');
+
+          pose.rightShoulder = makeBodyQ(0, 10 * cross, 6 * cross);
+          pose.rightUpperArm = makeUpperArmQ('right', lerp(25, 42, cross), lerp(65, 68, cross), -12 * cross);
+          pose.rightLowerArm = makeForearmQ('right', lerp(20, 112, cross), 0);
+          applyHandPreset(pose, 'right', 'fist');
+
+          emo.angry = 0.75;
+          emo.mouthAngry = 0.65;
+          lookTarget = [-0.6, 1.38, 2.5];
+        }
+      }
+
+      // ---------------------------------------------------------------
+      // BEAT 5 (10.8 – 14.0s): Anticipation Squat → Jump Stretch → Landing Squash → V Peace Sign!
+      // ---------------------------------------------------------------
+      else {
+        const lt = t - 10.8;
+        if (lt < 1.35) {
+          // True 4-phase jump curve: anticipation crouch (0–0.38) -> airtime (0.38–0.92) -> landing squash (0.92–1.35)
+          if (lt < 0.38) {
+            const u = easeInOutCubic(lt / 0.38);
+            const sq = u * 44;
+            footL = { thigh: sq, knee: sq * 1.9, splay: 6, extra: 0 };
+            footR = { thigh: sq, knee: sq * 1.9, splay: -6, extra: 0 };
+            pose.hips = makeBodyQ(u * 14, 0, 0);
+            pose.spine = makeBodyQ(u * 18, 0, 0);
+            pose.head = makeBodyQ(-u * 12, 0, 0);
+            pose.leftUpperArm = makeUpperArmQ('left', 62, -u * 38, 0);
+            pose.leftLowerArm = makeForearmQ('left', 32, 0);
+            pose.rightUpperArm = makeUpperArmQ('right', 62, -u * 38, 0);
+            pose.rightLowerArm = makeForearmQ('right', 32, 0);
+            applyHandPreset(pose, 'left', 'fist');
+            applyHandPreset(pose, 'right', 'fist');
+          } else if (lt < 0.92) {
+            const u = (lt - 0.38) / 0.54;
+            // Exact parabolic jump arc!
+            jumpY = 4 * u * (1 - u) * 0.38;
+            const apex = Math.sin(u * Math.PI);
+            // Airborne playful tucked heels + arms thrown high overhead!
+            footL = { thigh: apex * 18, knee: apex * 68, splay: 5, extra: -28 * apex };
+            footR = { thigh: apex * 8, knee: apex * 52, splay: -5, extra: -28 * apex };
+            pose.hips = makeBodyQ(-8 * apex, 0, 0);
+            pose.spine = makeBodyQ(-10 * apex, 0, 0);
+            pose.head = makeBodyQ(-8 * apex, 0, 0);
+            pose.leftUpperArm = makeUpperArmQ('left', -42 * apex + 20 * (1 - apex), 24, 0);
+            pose.leftLowerArm = makeForearmQ('left', 18, 0);
+            pose.rightUpperArm = makeUpperArmQ('right', -42 * apex + 20 * (1 - apex), 24, 0);
+            pose.rightLowerArm = makeForearmQ('right', 18, 0);
+            applyHandPreset(pose, 'left', 'open');
+            applyHandPreset(pose, 'right', 'open');
+          } else {
+            const u = (lt - 0.92) / 0.43;
+            const sq = Math.sin(u * Math.PI) * 34;
+            footL = { thigh: sq, knee: sq * 1.9, splay: 6, extra: 0 };
+            footR = { thigh: sq, knee: sq * 1.9, splay: -6, extra: 0 };
+            pose.hips = makeBodyQ(sq * 0.25, 0, 0);
+            pose.spine = makeBodyQ(sq * 0.35, 0, 0);
+            pose.head = makeBodyQ(-sq * 0.2, 0, 0);
+            pose.leftUpperArm = makeUpperArmQ('left', lerp(25, 58, u), 22, 0);
+            pose.leftLowerArm = makeForearmQ('left', lerp(22, 42, u), 0);
+            pose.rightUpperArm = makeUpperArmQ('right', lerp(25, 42, u), 32, 0);
+            pose.rightLowerArm = makeForearmQ('right', lerp(22, 85, u), 0);
+            applyHandPreset(pose, 'left', 'open');
+            applyHandPreset(pose, 'right', 'open');
+          }
+          emo.happy = 0.95;
+          emo.mouthJoy = 0.85;
+          emo.mouthA = lt >= 0.38 && lt < 0.92 ? 0.55 : 0;
+        } else {
+          // Iconic cute diagonal lean + V Peace Sign finale!
+          const pl = lt - 1.35;
+          const p = evalKeys(pl, [[0.0, 0], [0.42, 1.0, (x) => easeOutBack(x, 2.0)], [2.0, 1.0]]);
+          const bounce = Math.sin(pl * 6.5) * 1.5;
+
+          hipsX = 0.04 * p;
+          footL = { thigh: 6, knee: 10, splay: 4, extra: 0 };
+          footR = { thigh: 16, knee: 32, splay: -10, extra: 0 };
+
+          pose.hips = makeBodyQ(2, 10 * p, -6 * p);
+          pose.spine = makeBodyQ(4, -6 * p, 6 * p);
+          pose.chest = makeBodyQ(2 + breath * 1.2, -5 * p, 4 * p);
+          pose.head = makeBodyQ(3 + bounce * 0.8, -6 * p, -12 * p + bounce);
+
+          // Left hand cheerfully behind/on hip
+          pose.leftUpperArm = makeUpperArmQ('left', 58, -10, 0);
+          pose.leftLowerArm = makeForearmQ('left', 82, 0);
+          applyHandPreset(pose, 'left', 'fist');
+
+          // Right hand holds up a crisp V Peace Sign near eye/cheek!
+          pose.rightShoulder = makeBodyQ(0, 0, 10 * p);
+          pose.rightUpperArm = makeUpperArmQ('right', lerp(56, 22, p), lerp(20, 48, p), -12 * p);
+          pose.rightLowerArm = makeForearmQ('right', lerp(42, 118, p), 35 * p);
+          pose.rightHand = makeHandQ('right', -12 * p, 14 * p);
+          applyHandPreset(pose, 'right', 'peace');
+
+          emo.happy = 1.0;
+          emo.mouthJoy = 0.92;
+          lookTarget = [0, 1.4, 3.0];
+        }
+      }
+
+      // Compute leg quaternions & EXACT grounded hips height so feet sit on Y = 0!
+      pose.leftUpperLeg = makeLegQ(footL.thigh, footL.splay);
+      pose.leftLowerLeg = makeKneeQ(footL.knee);
+      pose.leftFoot = makeFootQ(footL.thigh, footL.knee, footL.extra);
+
+      pose.rightUpperLeg = makeLegQ(footR.thigh, footR.splay);
+      pose.rightLowerLeg = makeKneeQ(footR.knee);
+      pose.rightFoot = makeFootQ(footR.thigh, footR.knee, footR.extra);
+
+      // Analytical vertical leg reach for BOTH legs, pick the lowest foot to lock on Y = 0!
+      const legReach = (f) => {
+        const a1 = f.thigh * DEG;
+        const a2 = (f.thigh - f.knee) * DEG;
+        return thighLen * Math.cos(a1) + shinLen * Math.cos(a2);
+      };
+      const baseLegLen = thighLen + shinLen;
+      const lowestLegDrop = baseLegLen - Math.max(legReach(footL), legReach(footR));
+      const hipsY = restHipsY - lowestLegDrop + jumpY;
+
+      return { pose, hipsPos: [hipsX, hipsY, hipsZ], jumpY, emo, lookTarget };
+    }
+
+    // ------------------------------------------------------------------
+    // 5. Interactive Pure-Code Control HUD
+    // ------------------------------------------------------------------
+    let activeBeatId = 'full'; // 'full' or beat id
+    let camMode = 'cinematic'; // 'cinematic' | 'front' | 'side' | 'cu'
     let playSpeed = 1.0;
-    let lookAtEnabled = true;
 
     const phoneFrameEl = document.getElementById('phone-frame');
     const hudEl = document.createElement('div');
@@ -698,12 +781,12 @@ export default {
       b.type = 'button';
       b.textContent = label;
       Object.assign(b.style, {
-        padding: '3px 7px',
+        padding: '3px 6px',
         borderRadius: '6px',
         border: '1px solid rgba(255,255,255,0.22)',
         background: 'rgba(255,255,255,0.08)',
         color: '#f8fafc',
-        fontSize: '11px',
+        fontSize: '10.5px',
         fontWeight: '600',
         cursor: 'pointer',
       });
@@ -711,96 +794,65 @@ export default {
       return b;
     }
 
-    const modeRow = document.createElement('div');
-    Object.assign(modeRow.style, { display: 'flex', gap: '4px', flexWrap: 'wrap' });
-    const subRow = document.createElement('div');
-    Object.assign(subRow.style, { display: 'flex', gap: '4px', flexWrap: 'wrap' });
-    const optRow = document.createElement('div');
-    Object.assign(optRow.style, { display: 'flex', gap: '4px', flexWrap: 'wrap', alignItems: 'center' });
-    const statusLine = document.createElement('div');
-    Object.assign(statusLine.style, { fontSize: '10px', color: '#67e8f9', letterSpacing: '0.01em' });
+    const beatRow = document.createElement('div');
+    Object.assign(beatRow.style, { display: 'flex', gap: '3px', flexWrap: 'wrap' });
+    const camRow = document.createElement('div');
+    Object.assign(camRow.style, { display: 'flex', gap: '4px', flexWrap: 'wrap', alignItems: 'center' });
+    const infoLine = document.createElement('div');
+    Object.assign(infoLine.style, { fontSize: '10px', color: '#67e8f9', lineHeight: '1.3' });
 
-    const modeBtns = [];
-    const MODES = [
-      { id: 'auto', label: '▶ 자동시퀀스' },
-      { id: 'mocap', label: '모캡(Mixamo)' },
-      { id: 'code', label: '코드제어' },
-      { id: 'hybrid', label: '하이브리드' },
-    ];
+    const beatBtns = [];
+    const camBtns = [];
 
-    function renderSubButtons() {
-      subRow.innerHTML = '';
-      if (uiMode === 'auto') {
-        subRow.style.display = 'none';
-        return;
-      }
-      subRow.style.display = 'flex';
-      const list = uiMode === 'mocap' ? MOCAP_CLIPS : uiMode === 'code' ? CODE_POSES : HYBRID_PRESETS;
-      const activeId = uiMode === 'mocap' ? selectedMocap : uiMode === 'code' ? selectedCode : selectedHybrid;
-      for (const item of list) {
-        const b = makeBtn(item.label, () => {
-          if (uiMode === 'mocap') selectedMocap = item.id;
-          else if (uiMode === 'code') selectedCode = item.id;
-          else selectedHybrid = item.id;
-          renderSubButtons();
-        });
-        if (item.id === activeId) {
-          b.style.background = '#0891b2';
-          b.style.borderColor = '#22d3ee';
-        }
-        subRow.appendChild(b);
-      }
-    }
-
-    function refreshModeStyles() {
-      modeBtns.forEach(({ id, btn }) => {
-        const on = uiMode === id;
+    function refreshHud() {
+      beatBtns.forEach(({ id, btn }) => {
+        const on = activeBeatId === id;
         btn.style.background = on ? '#06b6d4' : 'rgba(255,255,255,0.08)';
         btn.style.borderColor = on ? '#67e8f9' : 'rgba(255,255,255,0.22)';
       });
-      renderSubButtons();
-    }
-
-    for (const m of MODES) {
-      const btn = makeBtn(m.label, () => {
-        uiMode = m.id;
-        procQuatState.clear();
-        refreshModeStyles();
+      camBtns.forEach(({ id, btn }) => {
+        const on = camMode === id;
+        btn.style.background = on ? '#ec4899' : 'rgba(255,255,255,0.08)';
+        btn.style.borderColor = on ? '#f472b6' : 'rgba(255,255,255,0.22)';
       });
-      modeBtns.push({ id: m.id, btn });
-      modeRow.appendChild(btn);
     }
 
-    const fadeBtn = makeBtn('페이드 0.30s', () => {
-      fadeSec = fadeSec < 0.2 ? 0.30 : fadeSec < 0.4 ? 0.55 : 0.15;
-      fadeBtn.textContent = `페이드 ${fadeSec.toFixed(2)}s`;
-    });
-    const speedBtn = makeBtn('배속 1.0x', () => {
-      playSpeed = playSpeed < 0.85 ? 1.0 : playSpeed < 1.2 ? 1.4 : 0.7;
-      speedBtn.textContent = `배속 ${playSpeed.toFixed(1)}x`;
-    });
-    const lookBtn = makeBtn('시선 ON', () => {
-      lookAtEnabled = !lookAtEnabled;
-      lookBtn.textContent = lookAtEnabled ? '시선 ON' : '시선 OFF';
-      lookBtn.style.background = lookAtEnabled ? 'rgba(6, 182, 212, 0.35)' : 'rgba(255,255,255,0.08)';
-    });
-    lookBtn.style.background = 'rgba(6, 182, 212, 0.35)';
+    const fullBtn = makeBtn('▶ 풀연기', () => { activeBeatId = 'full'; refreshHud(); });
+    beatBtns.push({ id: 'full', btn: fullBtn });
+    beatRow.appendChild(fullBtn);
+    for (const b of ACTING_BEATS) {
+      const btn = makeBtn(b.label, () => { activeBeatId = b.id; refreshHud(); });
+      beatBtns.push({ id: b.id, btn });
+      beatRow.appendChild(btn);
+    }
 
-    optRow.appendChild(fadeBtn);
-    optRow.appendChild(speedBtn);
-    optRow.appendChild(lookBtn);
+    for (const c of [
+      { id: 'cinematic', label: '연출컷' },
+      { id: 'front', label: '정면' },
+      { id: 'side', label: '측면(접지)' },
+      { id: 'cu', label: '손·표정' },
+    ]) {
+      const btn = makeBtn(c.label, () => { camMode = c.id; refreshHud(); });
+      camBtns.push({ id: c.id, btn });
+      camRow.appendChild(btn);
+    }
 
-    hudEl.appendChild(modeRow);
-    hudEl.appendChild(subRow);
-    hudEl.appendChild(optRow);
-    hudEl.appendChild(statusLine);
-    refreshModeStyles();
+    const speedBtn = makeBtn('1.0x', () => {
+      playSpeed = playSpeed > 0.7 ? 0.5 : 1.0;
+      speedBtn.textContent = playSpeed === 0.5 ? '0.5x 슬로우' : '1.0x';
+    });
+    camRow.appendChild(speedBtn);
+
+    hudEl.appendChild(beatRow);
+    hudEl.appendChild(camRow);
+    hudEl.appendChild(infoLine);
+    refreshHud();
     if (phoneFrameEl) phoneFrameEl.appendChild(hudEl);
 
     // ------------------------------------------------------------------
     // 6. Update Loop
     // ------------------------------------------------------------------
-    let animClock = 0;
+    let localClock = 0;
 
     return {
       scene,
@@ -809,91 +861,129 @@ export default {
         loadVrmFromUrl(blobUrl, filename);
       },
       update(t, dt) {
-        animClock += dt * playSpeed;
+        localClock += dt * playSpeed;
+        let actT = playSpeed === 1.0 ? t : (localClock % 14.0);
 
-        // Subtle camera orbit so you can inspect 3D shoulder/arm/foot alignment cleanly
-        const yaw = Math.sin(t * 0.42) * THREE.MathUtils.degToRad(14);
-        const rad = 3.55;
-        camera.position.set(Math.sin(yaw) * rad, 1.22, Math.cos(yaw) * rad);
-        camera.lookAt(0, 0.94, 0);
+        if (activeBeatId !== 'full') {
+          const b = ACTING_BEATS.find((x) => x.id === activeBeatId);
+          if (b) {
+            const span = b.end - b.start;
+            actT = b.start + (localClock % span);
+          }
+        }
+
+        const currentBeat = ACTING_BEATS.find((b) => actT >= b.start && actT < b.end) || ACTING_BEATS[ACTING_BEATS.length - 1];
+        infoLine.textContent = `순수코드 연기 · ${currentBeat.title}`;
+
+        if (activeVrm?.humanoid) {
+          const { pose, hipsPos, jumpY, emo, lookTarget: lt } = evaluateFullActing(actT);
+
+          // Gentle quaternion damping between keyframes so transitions have natural weight
+          const damp = 1 - Math.exp(-dt * 24);
+          for (const [boneName, targetQ] of Object.entries(pose)) {
+            const node = activeVrm.humanoid.getNormalizedBoneNode(boneName);
+            if (!node) continue;
+            if (!boneQuats.has(boneName)) boneQuats.set(boneName, node.quaternion.clone());
+            const cur = boneQuats.get(boneName);
+            cur.slerp(targetQ, damp);
+            node.quaternion.copy(cur);
+          }
+
+          const hipsNode = activeVrm.humanoid.getNormalizedBoneNode('hips');
+          if (hipsNode) {
+            hipsNode.position.set(hipsPos[0], hipsPos[1], hipsPos[2]);
+          }
+
+          // Contact shadow scales & softens dynamically with jump height!
+          const sScale = Math.max(0.52, 1.0 - jumpY * 1.15);
+          heroShadow.scale.setScalar(sScale);
+          heroShadow.position.set(hipsPos[0], FLOOR_Y + 0.006, hipsPos[2]);
+          shadowMat.opacity = Math.max(0.25, 1.0 - jumpY * 1.6);
+
+          // Eye tracking target
+          lookAtTarget.position.set(lt[0], lt[1], lt[2]);
+
+          // Decoupled Eye / Brow / Wink / Mouth expressions
+          const blinkPhase = t % 3.1;
+          const autoBlink = blinkPhase > 2.96 ? Math.sin(((blinkPhase - 2.96) / 0.14) * Math.PI) : 0;
+          const em = activeVrm.expressionManager;
+          if (em) {
+            em.setValue('happy', 0);
+            em.setValue('angry', 0);
+            em.setValue('surprised', 0);
+            em.setValue('sad', 0);
+            em.setValue('blink', 0);
+          }
+
+          activeVrm.update(dt);
+
+          if (vrmFaceSplit) {
+            for (const [eName, targets] of Object.entries(vrmFaceSplit)) {
+              const val = emo[eName] || 0;
+              for (const tg of targets) {
+                const mask = tg.isEye ? Math.max(0, 1 - Math.max(autoBlink, emo.winkL, emo.winkR)) : 1;
+                tg.mesh.morphTargetInfluences[tg.idx] = val * tg.weight * mask;
+              }
+            }
+          }
+          // Independent L/R blink & wink
+          for (const b of vrmBlinkL) b.mesh.morphTargetInfluences[b.idx] = Math.max(autoBlink, emo.winkL);
+          for (const b of vrmBlinkR) b.mesh.morphTargetInfluences[b.idx] = Math.max(autoBlink, emo.winkR);
+          // Direct mouth shapes for pure-code acting (zero conflict since Fcl_ALL_* are zeroed)
+          if (vrmMouthMap.Fcl_MTH_Joy) vrmMouthMap.Fcl_MTH_Joy.mesh.morphTargetInfluences[vrmMouthMap.Fcl_MTH_Joy.idx] = emo.mouthJoy;
+          if (vrmMouthMap.Fcl_MTH_O) vrmMouthMap.Fcl_MTH_O.mesh.morphTargetInfluences[vrmMouthMap.Fcl_MTH_O.idx] = emo.mouthO;
+          if (vrmMouthMap.Fcl_MTH_A) vrmMouthMap.Fcl_MTH_A.mesh.morphTargetInfluences[vrmMouthMap.Fcl_MTH_A.idx] = emo.mouthA;
+          if (vrmMouthMap.Fcl_MTH_Sorrow) vrmMouthMap.Fcl_MTH_Sorrow.mesh.morphTargetInfluences[vrmMouthMap.Fcl_MTH_Sorrow.idx] = emo.mouthSorrow;
+          if (vrmMouthMap.Fcl_MTH_Angry) vrmMouthMap.Fcl_MTH_Angry.mesh.morphTargetInfluences[vrmMouthMap.Fcl_MTH_Angry.idx] = emo.mouthAngry;
+        }
+
+        // Camera framing modes
+        if (camMode === 'front') {
+          camera.fov = 36;
+          camera.position.set(0, 1.15, 3.6);
+          camera.lookAt(0, 0.96, 0);
+        } else if (camMode === 'side') {
+          camera.fov = 36;
+          camera.position.set(3.15, 0.98, 0.35);
+          camera.lookAt(0, 0.86, 0);
+        } else if (camMode === 'cu') {
+          camera.fov = 29;
+          camera.position.set(0.28, 1.42, 1.85);
+          camera.lookAt(0, 1.32, 0);
+        } else {
+          // Cinematic camera tracking the 5 acting beats!
+          if (actT < 2.6) {
+            const u = smoothstep(actT / 2.6);
+            camera.fov = 36;
+            camera.position.set(lerp(-0.55, 0.25, u), 1.24, lerp(3.4, 2.9, u));
+            camera.lookAt(0, 1.04, 0);
+          } else if (actT < 5.2) {
+            const u = smoothstep((actT - 2.6) / 2.6);
+            camera.fov = lerp(36, 30, u);
+            camera.position.set(lerp(0.25, -0.35, u), 1.26, lerp(2.85, 2.35, u));
+            camera.lookAt(0, 1.18, 0);
+          } else if (actT < 7.8) {
+            const u = smoothstep((actT - 5.2) / 2.6);
+            camera.fov = 36;
+            camera.position.set(lerp(-0.6, 0.65, u), 0.92, 2.95);
+            camera.lookAt(0, 0.82, 0);
+          } else if (actT < 10.8) {
+            const u = smoothstep((actT - 7.8) / 3.0);
+            camera.fov = 34;
+            camera.position.set(lerp(0.6, -0.25, u), 1.24, lerp(2.95, 2.65, u));
+            camera.lookAt(0, 1.14, 0);
+          } else {
+            const u = smoothstep((actT - 10.8) / 3.2);
+            camera.fov = 39;
+            camera.position.set(lerp(-0.35, 0.22, u), lerp(0.85, 1.15, u), lerp(3.45, 3.15, u));
+            camera.lookAt(0, 1.06, 0);
+          }
+        }
+        camera.updateProjectionMatrix();
 
         const dx = camera.position.x - vendingBillboard.position.x;
         const dz = camera.position.z - vendingBillboard.position.z;
         vendingBillboard.rotation.y = Math.atan2(dx, dz);
-
-        if (!activeVrm) return;
-
-        // Resolve active mode & action
-        let activeMode = uiMode;
-        let activeAction = uiMode === 'mocap' ? selectedMocap : uiMode === 'code' ? selectedCode : selectedHybrid;
-        let activeEmo = 'happy';
-        let infoText = '';
-
-        if (uiMode === 'auto') {
-          const seg = AUTO_SEQUENCE.find((s) => t >= s.start && t < s.end) || AUTO_SEQUENCE[AUTO_SEQUENCE.length - 1];
-          activeMode = seg.mode;
-          activeAction = seg.action;
-          activeEmo = seg.emo;
-          infoText = `자동시퀀스 · ${seg.desc}`;
-        } else if (uiMode === 'mocap') {
-          activeEmo = selectedMocap === 'sad_pose' ? 'sad' : selectedMocap === 'headShake' ? 'angry' : 'happy';
-          infoText = `모캡 리타겟팅 · Xbot.${selectedMocap} → VRM 1.0 (fade ${fadeSec.toFixed(2)}s)`;
-        } else if (uiMode === 'code') {
-          const meta = CODE_POSES.find((p) => p.id === selectedCode);
-          activeEmo = meta?.emo || 'happy';
-          infoText = `코드 프로시저럴 · ${selectedCode} (스프링 댐핑 + 손가락 제어)`;
-        } else {
-          const hyb = HYBRID_PRESETS.find((h) => h.id === selectedHybrid) || HYBRID_PRESETS[0];
-          activeEmo = hyb.emo;
-          infoText = `하이브리드 · 모캡(${hyb.base}) + 코드(${hyb.overlay}) + 시선`;
-        }
-        statusLine.textContent = infoText;
-
-        // Execute animation track
-        if (activeMode === 'mocap') {
-          playMocapClip(activeAction, fadeSec, playSpeed);
-          if (vrmMixer) vrmMixer.update(dt);
-        } else if (activeMode === 'code') {
-          applyCodePoseToVrm(activeAction, animClock, dt, fadeSec);
-        } else if (activeMode === 'hybrid') {
-          const hyb = HYBRID_PRESETS.find((h) => h.id === activeAction) || HYBRID_PRESETS[0];
-          playMocapClip(hyb.base, fadeSec, playSpeed);
-          if (vrmMixer) vrmMixer.update(dt);
-          applyHybridOverlay(hyb.overlay, animClock, dt, fadeSec);
-        }
-
-        // LookAt eye-tracking layer
-        if (activeVrm.lookAt) {
-          if (lookAtEnabled) {
-            lookAtTarget.position.set(camera.position.x * 0.75, 1.38, camera.position.z);
-            activeVrm.lookAt.target = lookAtTarget;
-          } else {
-            activeVrm.lookAt.target = null;
-          }
-        }
-
-        // Blink + decoupled Eye/Brow emotions
-        const blinkPhase = t % 3.2;
-        const blink = blinkPhase > 3.06 ? Math.sin(((blinkPhase - 3.06) / 0.14) * Math.PI) : 0;
-        const em = activeVrm.expressionManager;
-        if (em) {
-          em.setValue('happy', 0);
-          em.setValue('angry', 0);
-          em.setValue('surprised', 0);
-          em.setValue('sad', 0);
-          em.setValue('blink', blink);
-        }
-
-        activeVrm.update(dt);
-
-        if (vrmFaceSplit) {
-          for (const [emo, targets] of Object.entries(vrmFaceSplit)) {
-            const val = emo === activeEmo ? 0.78 : 0;
-            for (const tg of targets) {
-              tg.mesh.morphTargetInfluences[tg.idx] = val * tg.weight * (tg.isEye ? (1 - blink) : 1);
-            }
-          }
-        }
       },
       resize(w, h) {
         camera.aspect = w / h;
