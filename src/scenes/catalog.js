@@ -6,14 +6,14 @@
 export const SCENE_CATALOG = [
   {
     id: 'poc-shorts',
-    title: 'POC-2 v4. 원경 하늘 2D + 단순 3D 무대 + 비대칭 5컷',
-    subtitle: '아주 먼 원경(하늘·산·시티라인)만 그림 사용 + 중경·바닥은 안개 낀 단순 3D 박스 세트로 100% 카메라 싱크 검증',
-    duration: 10,
-    tags: ['poc-2', '3d-stage', 'sky-backdrop', 'asymmetric-cuts'],
-    accent: '#f59e0b',
-    weight: 'GLB 3.2MB + 3D Stage',
-    badge: 'POC-2 v4',
-    loader: () => import('./poc-shorts.js?v=20261217-11'),
+    title: 'POC-3. 대사·립싱크·자막·SFX·빌보드 합체',
+    subtitle: '14.9초 한국어 코미디 대사 + VRM 5모음 립싱크 + 표정 + 쇼츠 자막 + 효과음(SFX) + 2D 빌보드 자판기 종합 체감 검증',
+    duration: 14.9,
+    tags: ['poc-3', 'lipsync', 'captions', 'sfx', 'billboard'],
+    accent: '#ec4899',
+    weight: 'VRM + GLB + MP3',
+    badge: 'POC-3',
+    loader: () => import('./poc-shorts.js?v=20261217-12'),
   },
   {
     id: 'audio-lipsync-vrm',
