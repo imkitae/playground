@@ -1,0 +1,141 @@
+{
+  "schemaVersion": "1.0",
+  "meta": {
+    "id": "demo-01",
+    "title": "오늘부터 다이어트? (story.json 구동 데모)",
+    "aspect": "9:16",
+    "fps": 60,
+    "totalDuration": 14.9,
+    "mood": "golden_hour"
+  },
+  "assets": {
+    "actors": [
+      { "id": "hero", "kind": "vrm", "src": "./assets/models/vrm-hero.vrm", "scale": 1.0 },
+      { "id": "bot", "kind": "glb", "src": "./assets/models/RobotExpressive.glb", "scale": 1.0 }
+    ],
+    "layers": [
+      { "id": "sky_bg", "kind": "sky_cylinder", "src": "./assets/poc/poc-sky-horizon.webp" }
+    ],
+    "props": [
+      { "id": "vending", "kind": "billboard", "src": "./assets/poc/poc-prop-vending.webp", "scale": 1.0 }
+    ],
+    "storyboards": [
+      { "id": "sb_01", "src": "./assets/poc/poc5-sb-cut1.webp" },
+      { "id": "sb_02", "src": "./assets/poc/poc5-sb-cut2.webp" },
+      { "id": "sb_03", "src": "./assets/poc/poc5-sb-cut3.webp" },
+      { "id": "sb_04", "src": "./assets/poc/poc5-sb-cut4.webp" }
+    ],
+    "audio": [
+      { "id": "voice_main", "src": "./assets/poc/poc3-diet-ko.mp3" },
+      { "id": "sfx_pop", "src": "procedural:pop" },
+      { "id": "sfx_shock", "src": "procedural:shock" },
+      { "id": "sfx_bloop", "src": "procedural:bloop" },
+      { "id": "sfx_chime", "src": "procedural:chime" }
+    ]
+  },
+  "shots": [
+    {
+      "id": "shot_01",
+      "start": 0.0,
+      "duration": 2.85,
+      "storyboardId": "sb_01",
+      "shotType": "WS",
+      "cameraMove": "push_in",
+      "transition": "cut",
+      "visibleLayers": ["sky_bg"],
+      "visibleProps": ["vending"],
+      "actors": [
+        { "actorId": "hero", "slot": "left", "facing": "partner", "motionClip": "confident", "expression": "happy" },
+        { "actorId": "bot", "slot": "right", "facing": "partner", "motionClip": "Wave", "expression": "neutral" }
+      ],
+      "dialogue": {
+        "actorId": "hero",
+        "audioId": "voice_main",
+        "text": "야, 나 오늘부터 진짜 다이어트 시작했거든?",
+        "highlight": ["다이어트"],
+        "emotion": "confident",
+        "accent": "#38bdf8"
+      },
+      "sfx": []
+    },
+    {
+      "id": "shot_02",
+      "start": 2.85,
+      "duration": 3.25,
+      "storyboardId": "sb_02",
+      "shotType": "MS",
+      "cameraMove": "push_in",
+      "transition": "cut",
+      "visibleLayers": ["sky_bg"],
+      "visibleProps": ["vending"],
+      "actors": [
+        { "actorId": "hero", "slot": "left", "facing": "partner", "motionClip": "emphatic", "expression": "angry" },
+        { "actorId": "bot", "slot": "right", "facing": "partner", "motionClip": "No", "expression": "surprised" }
+      ],
+      "dialogue": {
+        "actorId": "hero",
+        "audioId": "voice_main",
+        "text": "치킨? 절대 안 먹어! 물만 마실 거야!",
+        "highlight": ["절대 안 먹어!", "물만"],
+        "emotion": "emphatic",
+        "accent": "#fb7185"
+      },
+      "sfx": [
+        { "audioId": "sfx_pop", "at": 0.03, "volume": 0.8 }
+      ]
+    },
+    {
+      "id": "shot_03",
+      "start": 6.10,
+      "duration": 4.00,
+      "storyboardId": "sb_03",
+      "shotType": "CU",
+      "cameraMove": "zoom_punch",
+      "transition": "whip",
+      "visibleLayers": ["sky_bg"],
+      "visibleProps": ["vending"],
+      "actors": [
+        { "actorId": "hero", "slot": "left", "facing": "camera", "motionClip": "shocked", "expression": "surprised" },
+        { "actorId": "bot", "slot": "right", "facing": "partner", "motionClip": "Jump", "expression": "surprised" }
+      ],
+      "dialogue": {
+        "actorId": "hero",
+        "audioId": "voice_main",
+        "text": "잠깐...?! 지금 양념치킨 냄새 나지 않아?!",
+        "highlight": ["잠깐...?!", "양념치킨 냄새"],
+        "emotion": "shock",
+        "accent": "#facc15"
+      },
+      "sfx": [
+        { "audioId": "sfx_shock", "at": 0.05, "volume": 0.9 }
+      ]
+    },
+    {
+      "id": "shot_04",
+      "start": 10.10,
+      "duration": 4.80,
+      "storyboardId": "sb_04",
+      "shotType": "LOW",
+      "cameraMove": "pull_out",
+      "transition": "cut",
+      "visibleLayers": ["sky_bg"],
+      "visibleProps": ["vending"],
+      "actors": [
+        { "actorId": "hero", "slot": "left", "facing": "camera", "motionClip": "cheer", "expression": "happy" },
+        { "actorId": "bot", "slot": "right", "facing": "partner", "motionClip": "Dance", "expression": "happy" }
+      ],
+      "dialogue": {
+        "actorId": "hero",
+        "audioId": "voice_main",
+        "text": "딱 한 조각은 0칼로리 맞지? 치킨은 못 참지!",
+        "highlight": ["0칼로리", "치킨은 못 참지!"],
+        "emotion": "cheer",
+        "accent": "#facc15"
+      },
+      "sfx": [
+        { "audioId": "sfx_bloop", "at": 0.05, "volume": 0.75 },
+        { "audioId": "sfx_chime", "at": 2.72, "volume": 0.85 }
+      ]
+    }
+  ]
+}

@@ -5,6 +5,17 @@
  */
 export const SCENE_CATALOG = [
   {
+    id: 'story-player',
+    title: '10. StoryPlayer (story.json 구동 공용 플레이어)',
+    subtitle: 'story.json 하나만 읽어 샷 문법(WS/MS/CU/LOW)·재사용 모션·5모음 립싱크·자막·SFX·Ghost Overlay를 자동 재생',
+    duration: 14.9,
+    tags: ['story.json', 'stage-1', 'pipeline', 'hybrid-anim', 'shorts'],
+    accent: '#10b981',
+    weight: 'JSON + VRM + GLB',
+    badge: 'NEW',
+    loader: () => import('./10-storyboard-player.js?v=20261217-21'),
+  },
+  {
     id: 'poc-anim-control',
     title: 'POC-6 v2. 100% 순수 코드 연기 쇼케이스 (프리메이드 0%)',
     subtitle: '외부 모캡 클립 없이 순수 수학·스프링댐핑·오버슈트·손가락 안무·접지 계산만으로 14초 풀연기 구현',
@@ -13,7 +24,7 @@ export const SCENE_CATALOG = [
     accent: '#06b6d4',
     weight: 'VRM 1.0 Only',
     badge: 'POC-6',
-    loader: () => import('./poc-anim-control.js?v=20261217-20'),
+    loader: () => import('./poc-anim-control.js?v=20261217-21'),
   },
   {
     id: 'poc-shorts',
