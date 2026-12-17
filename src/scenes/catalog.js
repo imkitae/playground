@@ -6,14 +6,14 @@
 export const SCENE_CATALOG = [
   {
     id: 'poc-shorts',
-    title: 'POC-2 v3. 비대칭 5컷 리듬 + 배경 고정 패럴랙스',
-    subtitle: '바닥 미끄러짐 제거(횡이동 ≤2° · 광축 돌리 중심) + 비대칭 편집 템포(2.8s→1.9s→1.2s→1.7s→2.4s) 검증',
+    title: 'POC-2 v4. 원경 하늘 2D + 단순 3D 무대 + 비대칭 5컷',
+    subtitle: '아주 먼 원경(하늘·산·시티라인)만 그림 사용 + 중경·바닥은 안개 낀 단순 3D 박스 세트로 100% 카메라 싱크 검증',
     duration: 10,
-    tags: ['poc-2', 'asymmetric-cuts', 'dolly-lock', 'mocap-blend'],
+    tags: ['poc-2', '3d-stage', 'sky-backdrop', 'asymmetric-cuts'],
     accent: '#f59e0b',
-    weight: 'GLB 3.2MB + 2.5D',
-    badge: 'POC-2 v3',
-    loader: () => import('./poc-shorts.js?v=20261217-10'),
+    weight: 'GLB 3.2MB + 3D Stage',
+    badge: 'POC-2 v4',
+    loader: () => import('./poc-shorts.js?v=20261217-11'),
   },
   {
     id: 'audio-lipsync-vrm',
