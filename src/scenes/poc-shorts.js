@@ -350,8 +350,8 @@ export default {
       cctx.clearRect(0, 0, w, h);
 
       const numLines = cap.lines.length;
-      const fontSize = numLines > 1 ? 80 : 92;
-      cctx.font = `900 ${fontSize}px "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`;
+      const fontSize = numLines > 1 ? 72 : 80;
+      cctx.font = `700 ${fontSize}px "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`;
       cctx.textAlign = 'center';
       cctx.textBaseline = 'middle';
       cctx.lineJoin = 'round';
@@ -441,12 +441,12 @@ export default {
           cctx.rotate(rot);
           cctx.scale(scale, scale);
 
-          // Deep drop shadow + bold black outline for high Shorts readability
-          cctx.shadowColor = 'rgba(8, 10, 18, 0.72)';
-          cctx.shadowBlur = 10;
-          cctx.shadowOffsetY = 5;
-          cctx.lineWidth = 18;
-          cctx.strokeStyle = 'rgba(10, 12, 22, 0.96)';
+          // Clean outline + subtle shadow so Hangul strokes stay sharp and never look bloated
+          cctx.shadowColor = 'rgba(8, 10, 18, 0.58)';
+          cctx.shadowBlur = 7;
+          cctx.shadowOffsetY = 3;
+          cctx.lineWidth = 9;
+          cctx.strokeStyle = 'rgba(10, 12, 22, 0.88)';
           cctx.strokeText(entry.ch, 0, 0);
 
           cctx.shadowColor = 'transparent';
@@ -624,10 +624,21 @@ export default {
       };
 
       const maxVal = Math.max(0.001, ...Object.values(targets));
-      const lerpAlpha = Math.min(1, dt * 24);
-      for (const k of Object.keys(smoothedVowels)) {
-        const norm = Math.pow(targets[k] / maxVal, 1.75) * gate;
-        smoothedVowels[k] += (norm - smoothedVowels[k]) * lerpAlpha;
+      const keys = Object.keys(smoothedVowels);
+      // Sharp winner-take-most + sum-normalized cap so additive VRM vowel morphs NEVER push past the chin
+      const rawWeights = {};
+      let rawSum = 0;
+      for (const k of keys) {
+        const w = Math.pow(targets[k] / maxVal, 2.4);
+        rawWeights[k] = w;
+        rawSum += w;
+      }
+      const maxMouthBudget = 0.68 * gate;
+      const normScale = rawSum > 0.001 ? maxMouthBudget / rawSum : 0;
+      const lerpAlpha = Math.min(1, dt * 22);
+      for (const k of keys) {
+        const targetW = rawWeights[k] * normScale;
+        smoothedVowels[k] += (targetW - smoothedVowels[k]) * lerpAlpha;
       }
     }
 
@@ -1012,19 +1023,22 @@ export default {
 
           const em = activeVrm.expressionManager;
           if (em) {
-            // Slightly duck strong mouth-shaping emotion presets while speaking so 5-vowel lip-sync stays crisp in Cuts 3–5!
-            const emoDuck = 1 - Math.min(0.52, speakBoost * 0.52);
+            // Total active vowel openness (capped <= 0.68) so morph targets never stack past the chin
+            const totalVowel = smoothedVowels.aa + smoothedVowels.ih + smoothedVowels.ou + smoothedVowels.ee + smoothedVowels.oh;
+            const vowelScale = totalVowel > 0.68 ? 0.68 / totalVowel : 1.0;
 
-            em.setValue('happy', Math.min(0.70, exprHappy) * emoDuck);
-            em.setValue('angry', Math.min(0.65, exprAngry) * (0.7 + 0.3 * emoDuck));
-            em.setValue('surprised', Math.min(0.58, exprSurprised) * emoDuck);
-            em.setValue('sad', Math.min(0.55, exprSad) * emoDuck);
+            // Duck mouth-opening emotion presets proportionally to active vowel openness
+            const mouthOpenRatio = Math.min(1, totalVowel / 0.55);
+            em.setValue('happy', Math.min(0.62, exprHappy) * (1 - mouthOpenRatio * 0.65));
+            em.setValue('angry', Math.min(0.58, exprAngry) * (1 - mouthOpenRatio * 0.35));
+            em.setValue('surprised', Math.min(0.52, exprSurprised) * (1 - mouthOpenRatio * 0.88));
+            em.setValue('sad', Math.min(0.50, exprSad) * (1 - mouthOpenRatio * 0.55));
 
-            em.setValue('aa', Math.min(1, smoothedVowels.aa * 1.15));
-            em.setValue('ih', Math.min(1, smoothedVowels.ih * 1.15));
-            em.setValue('ou', Math.min(1, smoothedVowels.ou * 1.15));
-            em.setValue('ee', Math.min(1, smoothedVowels.ee * 1.15));
-            em.setValue('oh', Math.min(1, smoothedVowels.oh * 1.15));
+            em.setValue('aa', smoothedVowels.aa * vowelScale);
+            em.setValue('ih', smoothedVowels.ih * vowelScale);
+            em.setValue('ou', smoothedVowels.ou * vowelScale);
+            em.setValue('ee', smoothedVowels.ee * vowelScale);
+            em.setValue('oh', smoothedVowels.oh * vowelScale);
 
             const blinkPhase = activeT % 3.1;
             const blink = blinkPhase > 2.96 ? Math.sin(((blinkPhase - 2.96) / 0.14) * Math.PI) : 0;
