@@ -5,6 +5,17 @@
  */
 export const SCENE_CATALOG = [
   {
+    id: 'poc-anim-control',
+    title: 'POC-6. VRM 애니메이션 컨트롤 (모캡 vs 코드 vs 하이브리드)',
+    subtitle: 'Mixamo→VRM 1.0 실시간 리타겟팅·크로스페이드 vs 코드 직접 포즈·손가락 제어 vs 하이브리드 레이어링 비교',
+    duration: 12.0,
+    tags: ['poc-6', 'retargeting', 'procedural', 'hybrid', 'vrm-1.0'],
+    accent: '#06b6d4',
+    weight: 'VRM + Xbot',
+    badge: 'POC-6',
+    loader: () => import('./poc-anim-control.js?v=20261217-18'),
+  },
+  {
     id: 'poc-shorts',
     title: 'POC-5. 스토리보드 4컷 → 3D 구도 매칭 (Ghost Overlay)',
     subtitle: '나노바나나3 4컷 스토리보드(WS/MS/CU/LOW)를 수동 GUI 없이 SHOT_GRAMMAR 프리셋만으로 3D 구도 재현 + 반투명 Ghost Overlay 비교',
