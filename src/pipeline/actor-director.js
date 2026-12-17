@@ -21,7 +21,8 @@
 
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
-import { createContactShadowTexture } from './mood-lighting.js?v=20261218-01';
+import { createContactShadowTexture } from './mood-lighting.js?v=20261218-02';
+import { loadSpine2DActor } from './spine2d-actor.js?v=20261218-02';
 
 const MIXAMO_TO_VRM_BONE = Object.freeze({
   Hips: 'hips',
@@ -250,8 +251,38 @@ export function createActorDirector({ THREE, scene }) {
     holder.add(shadow);
     scene.add(holder);
 
-    const gltf = await gltfLoader.loadAsync(spec.src);
     const scale = spec.scale ?? 1.0;
+
+    // Spine-style 2.5D modular actor (11-bone hierarchy + 7 exaggerated expression slots)
+    if (spec.kind === 'spine2d') {
+      const spine2d = await loadSpine2DActor({ THREE, src: spec.src, scale });
+      holder.add(spine2d.root);
+      const actor = {
+        id: spec.id,
+        kind: 'spine2d',
+        src: spec.src,
+        holder,
+        root: spine2d.root,
+        vrm: null,
+        spine2d,
+        mixer: null,
+        actions: new Map(),
+        activeAction: null,
+        activeClipName: '',
+        actingStyle: 'idle',
+        targetPos: new THREE.Vector3(),
+        targetRotY: 0,
+        facing: 'camera',
+        partnerPos: null,
+        expression: 'neutral',
+        overlay: { lookAt: true, lipsync: true, autoBlink: true, breathing: true },
+        visible: true,
+      };
+      actors.set(spec.id, actor);
+      return actor;
+    }
+
+    const gltf = await gltfLoader.loadAsync(spec.src);
 
     if (spec.kind === 'vrm' && gltf.userData.vrm) {
       const vrm = gltf.userData.vrm;
@@ -391,6 +422,11 @@ export function createActorDirector({ THREE, scene }) {
   }
 
   function playClip(actor, requestedClip, fadeDuration = 0.25) {
+    if (actor.kind === 'spine2d' && actor.spine2d) {
+      actor.spine2d.setClip(requestedClip || 'idle');
+      actor.activeClipName = requestedClip || 'idle';
+      return;
+    }
     if (!actor.actions.size) return;
 
     let clipKey = requestedClip;
@@ -640,6 +676,21 @@ export function createActorDirector({ THREE, scene }) {
     for (const actor of actors.values()) {
       if (!actor.visible) continue;
 
+      if (actor.kind === 'spine2d' && actor.spine2d) {
+        // Keep 2.5D Spine actor gently angled toward the camera on Y so flat planes never go edge-on
+        if (cameraPos) {
+          const dx = cameraPos.x - actor.holder.position.x;
+          const dz = Math.max(0.4, cameraPos.z - actor.holder.position.z);
+          actor.holder.rotation.y = THREE.MathUtils.clamp(Math.atan2(dx, dz) * 0.72, -0.45, 0.45);
+        }
+        actor.spine2d.update(safeDt, elapsed, {
+          expression: actor.expression,
+          speechEnergy,
+          isSpeaking: speakerId === actor.id,
+        });
+        continue;
+      }
+
       // Undo previous frame's bone overlays before mixer.update(dt)
       undoVrmOverlays(actor);
 
@@ -664,10 +715,14 @@ export function createActorDirector({ THREE, scene }) {
   function disposeActor(id) {
     const actor = actors.get(id);
     if (!actor) return;
-    actor.mixer.stopAllAction();
-    actor.mixer.uncacheRoot(actor.root);
+    if (actor.mixer) {
+      actor.mixer.stopAllAction();
+      actor.mixer.uncacheRoot(actor.root);
+    }
     scene.remove(actor.holder);
-    if (actor.vrm) {
+    if (actor.spine2d) {
+      actor.spine2d.dispose();
+    } else if (actor.vrm) {
       VRMUtils.deepDispose(actor.vrm.scene);
     } else {
       disposeObjectTree(actor.root);

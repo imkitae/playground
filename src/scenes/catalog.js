@@ -13,7 +13,7 @@ export const SCENE_CATALOG = [
     accent: '#10b981',
     weight: 'JSON + VRM + GLB',
     badge: 'MAIN',
-    loader: () => import('./10-storyboard-player.js?v=20261218-01'),
+    loader: () => import('./10-storyboard-player.js?v=20261218-02'),
   },
   {
     id: 'audio-lipsync-vrm',

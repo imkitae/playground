@@ -1,5 +1,5 @@
-import { SCENE_CATALOG } from './scenes/catalog.js?v=20261218-01';
-import { ShortsRecorder } from './recorder.js?v=20261218-01';
+import { SCENE_CATALOG } from './scenes/catalog.js?v=20261218-02';
+import { ShortsRecorder } from './recorder.js?v=20261218-02';
 
 // Views
 const portalView = document.getElementById('portal-view');

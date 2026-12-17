@@ -12,7 +12,7 @@ export const STORY_SCHEMA_VERSION = '1.0';
 
 export const VALID_ASPECTS = ['9:16', '16:9', '1:1'];
 export const VALID_MOODS = ['golden_hour', 'daylight', 'sunset', 'night_neon', 'studio'];
-export const VALID_ACTOR_KINDS = ['vrm', 'glb'];
+export const VALID_ACTOR_KINDS = ['vrm', 'glb', 'spine2d'];
 export const VALID_LAYER_KINDS = ['layer25d', 'sky_cylinder', 'billboard'];
 export const VALID_PROP_KINDS = ['glb', 'billboard', 'primitive'];
 export const VALID_SHOT_TYPES = ['WS', 'MS', 'CU', 'ECU', 'OTS', 'LOW', 'HIGH'];

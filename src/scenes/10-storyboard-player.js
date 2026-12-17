@@ -10,16 +10,17 @@
  * - `caption-overlay.js` : Shorts safe-zone 2D caption renderer
  */
 
-import { validateStoryManifest, VALID_MOODS } from '../pipeline/story-schema.js?v=20261218-01';
-import { compileStoryTimeline, evaluateCameraAt, STAGE_SLOTS } from '../pipeline/shot-compiler.js?v=20261218-01';
-import { createMoodStage, MOOD_PRESETS } from '../pipeline/mood-lighting.js?v=20261218-01';
-import { createPostFX } from '../pipeline/postfx.js?v=20261218-01';
-import { createActorDirector } from '../pipeline/actor-director.js?v=20261218-01';
-import { createCaptionOverlay } from '../pipeline/caption-overlay.js?v=20261218-01';
+import { validateStoryManifest, VALID_MOODS } from '../pipeline/story-schema.js?v=20261218-02';
+import { compileStoryTimeline, evaluateCameraAt, STAGE_SLOTS } from '../pipeline/shot-compiler.js?v=20261218-02';
+import { createMoodStage, MOOD_PRESETS } from '../pipeline/mood-lighting.js?v=20261218-02';
+import { createPostFX } from '../pipeline/postfx.js?v=20261218-02';
+import { createActorDirector } from '../pipeline/actor-director.js?v=20261218-02';
+import { createCaptionOverlay } from '../pipeline/caption-overlay.js?v=20261218-02';
 
 const EPISODES = [
-  { id: 'demo-02', label: 'EP.2 월요일 지각 (Night Neon)', url: './assets/stories/demo-02/story.json' },
-  { id: 'demo-01', label: 'EP.1 오늘부터 다이어트 (Golden)', url: './assets/stories/demo-01/story.json' },
+  { id: 'demo-03', label: 'EP.3 Spine 2.5D (과장 표정·액션)', url: './assets/stories/demo-03/story.json' },
+  { id: 'demo-02', label: 'EP.2 3D VRM (Night Neon)', url: './assets/stories/demo-02/story.json' },
+  { id: 'demo-01', label: 'EP.1 3D VRM (Golden Hour)', url: './assets/stories/demo-01/story.json' },
 ];
 
 export const meta = {
