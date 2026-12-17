@@ -6,14 +6,14 @@
 export const SCENE_CATALOG = [
   {
     id: 'poc-shorts',
-    title: 'POC-1. 2.5D 노을 옥상 + VRM 융합 검증',
-    subtitle: '나노바나나3 9:16 배경/전경 투명 레이어 + VRM 1.0 캐릭터 색온도·림라이트·패럴랙스 한계각(±5°/±11°/±18°) 실측',
+    title: 'POC-1 v2. 2.5D 노을 옥상 + VRM 융합 튜닝',
+    subtitle: '캐릭터 채도/노을 색감 보정 · 옥상 바닥 접지(-0.28m) + 방향성 그림자 · 10° 이내 단방향 시네마틱 카메라 동선',
     duration: 10,
-    tags: ['poc-1', '2.5d-layers', 'vrm-1.0', 'parallax'],
+    tags: ['poc-1', 'color-grade', 'grounding', 'vrm-1.0'],
     accent: '#fb923c',
     weight: 'VRM + 2.5D WebP',
-    badge: 'POC-1',
-    loader: () => import('./poc-shorts.js?v=20261217-6'),
+    badge: 'POC-1 v2',
+    loader: () => import('./poc-shorts.js?v=20261217-7'),
   },
   {
     id: 'audio-lipsync-vrm',
