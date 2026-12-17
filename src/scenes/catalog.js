@@ -6,14 +6,14 @@
 export const SCENE_CATALOG = [
   {
     id: 'poc-shorts',
-    title: 'POC-2. 모캡 클립 크로스페이드 + 4컷 쇼츠 리듬',
-    subtitle: 'POC-1 노을 옥상 위에 수동 키프레임 0% · 실제 모션 클립 크로스페이드 + WS/MS/CU 줌펀치·쉐이크 10초 4컷 연출 검증',
+    title: 'POC-2 v2. 모캡 클립 크로스페이드 + 9:16 4컷 리듬',
+    subtitle: '9:16 세로 화각(4.2m 투샷 · 1인 CU 줌펀치) 및 PBR 메탈릭 보정 적용 · 수동 키프레임 0% 모션 클립 블렌딩 검증',
     duration: 10,
-    tags: ['poc-2', 'mocap-blend', 'cut-rhythm', 'zoom-punch'],
+    tags: ['poc-2', 'mocap-blend', '9:16-framing', 'zoom-punch'],
     accent: '#f59e0b',
     weight: 'GLB 3.2MB + 2.5D',
-    badge: 'POC-2',
-    loader: () => import('./poc-shorts.js?v=20261217-8'),
+    badge: 'POC-2 v2',
+    loader: () => import('./poc-shorts.js?v=20261217-9'),
   },
   {
     id: 'audio-lipsync-vrm',
