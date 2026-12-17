@@ -6,14 +6,14 @@
 export const SCENE_CATALOG = [
   {
     id: 'poc-shorts',
-    title: 'POC-1 v2. 2.5D 노을 옥상 + VRM 융합 튜닝',
-    subtitle: '캐릭터 채도/노을 색감 보정 · 옥상 바닥 접지(-0.28m) + 방향성 그림자 · 10° 이내 단방향 시네마틱 카메라 동선',
+    title: 'POC-2. 모캡 클립 크로스페이드 + 4컷 쇼츠 리듬',
+    subtitle: 'POC-1 노을 옥상 위에 수동 키프레임 0% · 실제 모션 클립 크로스페이드 + WS/MS/CU 줌펀치·쉐이크 10초 4컷 연출 검증',
     duration: 10,
-    tags: ['poc-1', 'color-grade', 'grounding', 'vrm-1.0'],
-    accent: '#fb923c',
-    weight: 'VRM + 2.5D WebP',
-    badge: 'POC-1 v2',
-    loader: () => import('./poc-shorts.js?v=20261217-7'),
+    tags: ['poc-2', 'mocap-blend', 'cut-rhythm', 'zoom-punch'],
+    accent: '#f59e0b',
+    weight: 'GLB 3.2MB + 2.5D',
+    badge: 'POC-2',
+    loader: () => import('./poc-shorts.js?v=20261217-8'),
   },
   {
     id: 'audio-lipsync-vrm',
