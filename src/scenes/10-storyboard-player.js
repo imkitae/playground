@@ -243,7 +243,7 @@ function createAudioEngine() {
   };
 }
 
-export async function create({ THREE, renderer, width, height, onStatus, onAudioStatus, onAudioPlayState }) {
+export function create({ THREE, renderer, width, height, onStatus, onAudioStatus, onAudioPlayState }) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 60);
   camera.position.set(0, 1.24, 4.35);
@@ -585,7 +585,11 @@ export async function create({ THREE, renderer, width, height, onStatus, onAudio
     return shots.length - 1;
   }
 
-  await loadEpisode(0);
+  loadEpisode(0).catch((err) => {
+    console.error('StoryPlayer loadEpisode error:', err);
+    statusLine.textContent = `로드 오류: ${err.message}`;
+    onStatus?.(`로드 오류: ${err.message}`);
+  });
 
   return {
     scene,
@@ -717,3 +721,8 @@ export async function create({ THREE, renderer, width, height, onStatus, onAudio
     },
   };
 }
+
+export default {
+  ...meta,
+  create,
+};
