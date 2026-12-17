@@ -371,20 +371,28 @@ export default {
     }
 
     // Detailed finger choreography helper (relaxed, open, fist, point, peace/V, hairTuck)
+    // VRM 1.0 canonical frame: +X=Left, +Y=Up, +Z=Forward, palm faces -Y.
+    //   Left fingers (+X):  curl into palm (-Y) = NEGATIVE Z; splay toward thumb (+Z) = NEGATIVE Y.
+    //   Right fingers (-X): curl into palm (-Y) = POSITIVE Z; splay toward thumb (+Z) = POSITIVE Y.
     function setFingerCurl(pose, side, thumb, index, middle, ring, little, splay = 0) {
-      const sign = side === 'left' ? 1 : -1;
-      const setF = (name, deg, zSpread = 0) => {
+      const curlSign = side === 'left' ? -1 : 1;
+      const spreadSign = side === 'left' ? -1 : 1;
+      const setF = (name, deg, ySpread = 0) => {
         pose[`${side}${name}Proximal`] = new THREE.Quaternion().setFromEuler(
-          new THREE.Euler(0, sign * zSpread * DEG, sign * deg * DEG, 'XYZ')
+          new THREE.Euler(0, spreadSign * ySpread * DEG, curlSign * deg * DEG, 'XYZ')
         );
         if (name !== 'Thumb') {
-          pose[`${side}${name}Intermediate`] = new THREE.Quaternion().setFromAxisAngle(_axisZ, sign * deg * 0.9 * DEG);
-          pose[`${side}${name}Distal`] = new THREE.Quaternion().setFromAxisAngle(_axisZ, sign * deg * 0.65 * DEG);
+          pose[`${side}${name}Intermediate`] = new THREE.Quaternion().setFromAxisAngle(_axisZ, curlSign * deg * 0.9 * DEG);
+          pose[`${side}${name}Distal`] = new THREE.Quaternion().setFromAxisAngle(_axisZ, curlSign * deg * 0.65 * DEG);
         } else {
-          pose[`${side}${name}Distal`] = new THREE.Quaternion().setFromAxisAngle(_axisZ, sign * deg * 0.55 * DEG);
+          pose[`${side}${name}Distal`] = new THREE.Quaternion().setFromAxisAngle(_axisZ, curlSign * deg * 0.55 * DEG);
         }
       };
-      setF('Thumb', thumb, 20);
+      // Thumb folds diagonally inward across the palm (toward -Y / +Z)
+      pose[`${side}ThumbMetacarpal`] = new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(0, -spreadSign * thumb * 0.45 * DEG, curlSign * thumb * 0.35 * DEG, 'XYZ')
+      );
+      setF('Thumb', thumb * 0.55, -thumb * 0.25);
       setF('Index', index, splay);
       setF('Middle', middle, -splay * 0.3);
       setF('Ring', ring, -splay * 0.6);
@@ -756,24 +764,54 @@ export default {
     let playSpeed = 1.0;
 
     const phoneFrameEl = document.getElementById('phone-frame');
-    const hudEl = document.createElement('div');
-    Object.assign(hudEl.style, {
+    let hudOpen = false;
+
+    const hudToggleBtn = document.createElement('button');
+    hudToggleBtn.type = 'button';
+    hudToggleBtn.textContent = '🎛 조작';
+    Object.assign(hudToggleBtn.style, {
       position: 'absolute',
-      top: '8px',
-      left: '8px',
-      right: '8px',
-      zIndex: '12',
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '5px',
-      padding: '7px 8px',
-      borderRadius: '10px',
-      background: 'rgba(10, 14, 24, 0.78)',
+      top: '10px',
+      right: '10px',
+      zIndex: '13',
+      padding: '5px 10px',
+      borderRadius: '999px',
+      border: '1px solid rgba(255,255,255,0.28)',
+      background: 'rgba(10, 14, 24, 0.72)',
       backdropFilter: 'blur(6px)',
-      border: '1px solid rgba(255,255,255,0.16)',
       color: '#f8fafc',
       fontFamily: '"Pretendard", system-ui, sans-serif',
       fontSize: '11px',
+      fontWeight: '700',
+      cursor: 'pointer',
+      boxShadow: '0 2px 8px rgba(0,0,0,0.32)',
+    });
+
+    const hudEl = document.createElement('div');
+    Object.assign(hudEl.style, {
+      position: 'absolute',
+      top: '44px',
+      left: '8px',
+      right: '8px',
+      zIndex: '12',
+      display: 'none',
+      flexDirection: 'column',
+      gap: '5px',
+      padding: '8px 9px',
+      borderRadius: '10px',
+      background: 'rgba(10, 14, 24, 0.84)',
+      backdropFilter: 'blur(8px)',
+      border: '1px solid rgba(255,255,255,0.18)',
+      color: '#f8fafc',
+      fontFamily: '"Pretendard", system-ui, sans-serif',
+      fontSize: '11px',
+    });
+
+    hudToggleBtn.addEventListener('click', () => {
+      hudOpen = !hudOpen;
+      hudEl.style.display = hudOpen ? 'flex' : 'none';
+      hudToggleBtn.textContent = hudOpen ? '✕ 닫기' : '🎛 조작';
+      hudToggleBtn.style.background = hudOpen ? 'rgba(6, 182, 212, 0.88)' : 'rgba(10, 14, 24, 0.72)';
     });
 
     function makeBtn(label, onClick) {
@@ -847,7 +885,10 @@ export default {
     hudEl.appendChild(camRow);
     hudEl.appendChild(infoLine);
     refreshHud();
-    if (phoneFrameEl) phoneFrameEl.appendChild(hudEl);
+    if (phoneFrameEl) {
+      phoneFrameEl.appendChild(hudToggleBtn);
+      phoneFrameEl.appendChild(hudEl);
+    }
 
     // ------------------------------------------------------------------
     // 6. Update Loop
@@ -991,6 +1032,7 @@ export default {
       },
       dispose() {
         isDisposed = true;
+        hudToggleBtn.remove();
         hudEl.remove();
         if (activeVrm) {
           scene.remove(activeVrm.scene);

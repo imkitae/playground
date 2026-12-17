@@ -13,7 +13,7 @@ export const SCENE_CATALOG = [
     accent: '#06b6d4',
     weight: 'VRM 1.0 Only',
     badge: 'POC-6',
-    loader: () => import('./poc-anim-control.js?v=20261217-19'),
+    loader: () => import('./poc-anim-control.js?v=20261217-20'),
   },
   {
     id: 'poc-shorts',
