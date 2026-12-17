@@ -1,0 +1,191 @@
+#!/usr/bin/env node
+"use strict";
+
+const path = require("path");
+const { spawnSync } = require("child_process");
+
+const ROOT = path.resolve(__dirname, "..");
+const checks = require(path.join(__dirname, "checks.js"));
+const docsCheck = require(path.join(__dirname, "lib", "docs-check.js"));
+const hygieneCheck = require(path.join(__dirname, "lib", "hygiene-check.js"));
+
+function parseFlags(argv) {
+	const flags = {};
+	const pos = [];
+	for (let i = 0; i < argv.length; i++) {
+		const a = argv[i];
+		if (a.startsWith("--")) {
+			const key = a.slice(2);
+			const next = argv[i + 1];
+			if (next !== undefined && !next.startsWith("--")) {
+				flags[key] = next;
+				i++;
+			} else {
+				flags[key] = true;
+			}
+		} else {
+			pos.push(a);
+		}
+	}
+	return { flags, pos };
+}
+
+function gitLines(args) {
+	const res = spawnSync("git", ["-c", "core.quotepath=false", ...args], {
+		cwd: ROOT,
+		encoding: "utf8",
+	});
+	if (res.status !== 0) return [];
+	return res.stdout
+		.split(/\r?\n/)
+		.map((l) => l.trim())
+		.filter(Boolean);
+}
+
+function getChangedFiles(baseRef) {
+	const set = new Set();
+
+	// 1. Working tree (staged, unstaged, untracked)
+	const st = spawnSync("git", ["-c", "core.quotepath=false", "status", "--porcelain"], {
+		cwd: ROOT,
+		encoding: "utf8",
+	});
+	if (st.status === 0) {
+		for (const raw of st.stdout.split(/\r?\n/)) {
+			if (!raw) continue;
+			const entry = raw.slice(3).trim();
+			const arrow = entry.indexOf(" -> ");
+			const file = arrow >= 0 ? entry.slice(arrow + 4) : entry;
+			if (file) set.add(file.replace(/^"|"$/g, ""));
+		}
+	}
+
+	// 2. Committed branch changes relative to baseRef (or main/origin/main when off main)
+	let ref = baseRef || null;
+	if (!ref) {
+		const branch = gitLines(["branch", "--show-current"])[0] || "";
+		if (branch && branch !== "main") {
+			ref =
+				gitLines(["merge-base", "origin/main", "HEAD"])[0] ||
+				gitLines(["merge-base", "main", "HEAD"])[0] ||
+				null;
+		}
+	}
+	if (ref) {
+		for (const f of gitLines(["diff", "--name-only", `${ref}...HEAD`])) {
+			set.add(f);
+		}
+	}
+
+	return Array.from(set).sort();
+}
+
+function runContracts() {
+	const res = spawnSync(process.execPath, [path.join(ROOT, "tests", "contracts.js")], {
+		cwd: ROOT,
+		stdio: "inherit",
+	});
+	return res.status === 0;
+}
+
+function runCheckById(id) {
+	if (id === "docs") return docsCheck.runDocsCheck(ROOT);
+	if (id === "hygiene") return hygieneCheck.runHygieneCheck(ROOT);
+	if (id === "contracts") return runContracts();
+	console.error(`[check] Unknown check id: ${id}`);
+	return false;
+}
+
+function runCheckList(ids) {
+	for (const id of ids) {
+		if (!runCheckById(id)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+function runCheckCmd(flags) {
+	if (flags.all) {
+		const ids = checks.getRegressionCheckIds();
+		if (flags["dry-run"]) {
+			console.log(JSON.stringify({ mode: "all", checks: ids }, null, 2));
+			return true;
+		}
+		return runCheckList(ids);
+	}
+
+	if (flags.only) {
+		const ids = String(flags.only)
+			.split(",")
+			.map((s) => s.trim())
+			.filter(Boolean);
+		for (const id of ids) {
+			if (!checks.getCheckById(id)) {
+				console.error(`[check] Unknown check id in --only: ${id}`);
+				return false;
+			}
+		}
+		if (flags["dry-run"]) {
+			console.log(JSON.stringify({ mode: "only", checks: ids }, null, 2));
+			return true;
+		}
+		return runCheckList(ids);
+	}
+
+	// Default / --changed: select checks strictly matching changed files
+	const changedFiles = getChangedFiles(typeof flags.base === "string" ? flags.base : null);
+	const { ids, matches } = checks.selectChecksForFiles(changedFiles);
+
+	if (flags["dry-run"]) {
+		console.log(JSON.stringify({ mode: "changed", changedFiles, checks: ids, matches }, null, 2));
+		return true;
+	}
+
+	if (changedFiles.length === 0) {
+		console.log("[check] No changed files detected; use './scripts/dev check --all' for full regression.");
+		return true;
+	}
+	if (ids.length === 0) {
+		console.log(`[check] No checks target the ${changedFiles.length} changed file(s); skipping.`);
+		return true;
+	}
+
+	console.log(`[check] Target-matched checks (${changedFiles.length} file(s)): ${ids.join(", ")}`);
+	return runCheckList(ids);
+}
+
+function main() {
+	const argv = process.argv.slice(2);
+	const cmd = argv[0];
+	const { flags, pos } = parseFlags(argv.slice(1));
+
+	if (!cmd || cmd === "help" || cmd === "--help") {
+		console.log(`Usage: ./scripts/dev <command> [options]
+Commands:
+  check [--changed] [--base REF] [--only a,b] [--all] [--dry-run]
+  test <contracts|all>`);
+		return;
+	}
+
+	if (cmd === "check") {
+		process.exit(runCheckCmd(flags) ? 0 : 1);
+	}
+
+	if (cmd === "test") {
+		const sub = pos[0] || "contracts";
+		if (sub === "contracts") {
+			process.exit(runContracts() ? 0 : 1);
+		} else if (sub === "all") {
+			process.exit(runCheckList(checks.getRegressionCheckIds()) ? 0 : 1);
+		} else {
+			console.error(`Unknown test subcommand: ${sub}`);
+			process.exit(1);
+		}
+	}
+
+	console.error(`Unknown command: ${cmd}`);
+	process.exit(1);
+}
+
+main();

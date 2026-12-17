@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "README.md"
+      - "LICENSE"
+      - ".gitignore"
+      - "doc/**"
+      - "!doc/status.md"
+      - ".agents/**/*.md"
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - "LICENSE"
+      - ".gitignore"
+  workflow_dispatch:
+
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Determine regression scope
+        id: scope
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BEFORE="${{ github.event.pull_request.base.sha }}"
+            AFTER="${{ github.event.pull_request.head.sha }}"
+          else
+            BEFORE="${{ github.event.before }}"
+            AFTER="${{ github.sha }}"
+          fi
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          MODE="$(node -e '
+            const { execSync } = require("child_process");
+            const checks = require("./scripts/checks.js");
+            const out = execSync("git -c core.quotepath=false diff --name-only " + process.argv[1] + " " + process.argv[2], { encoding: "utf8" });
+            const files = out.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+            const { ids } = checks.selectChecksForFiles(files);
+            if (ids.length === 0) process.stdout.write("skip");
+            else if (ids.every(id => id === "docs" || id === "hygiene")) process.stdout.write("light");
+            else process.stdout.write("full");
+          ' "$BEFORE" "$AFTER")"
+          echo "Detected CI scope mode: $MODE"
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+
+      - name: Light checks only (docs & hygiene)
+        if: steps.scope.outputs.mode == 'light'
+        run: ./scripts/dev check --only docs,hygiene
+
+      # Add stack-specific runtime/tool setup steps here when bootstrapping a project.
+
+      - name: Full regression
+        if: steps.scope.outputs.mode == 'full'
+        run: ./scripts/dev check --all

@@ -1,0 +1,22 @@
+# macOS / OS
+.DS_Store
+Thumbs.db
+
+# Build outputs
+build/
+dist/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Project local scratch & parallel worktrees
+.tmp/
+.worktrees/
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*.swo

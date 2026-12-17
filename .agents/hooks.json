@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "enabled": true,
+        "command": "node scripts/hooks/session-start.js"
+      }
+    ]
+  }
+}
