@@ -649,6 +649,7 @@ export default {
     gltfLoader.register((parser) => new VRMLoaderPlugin(parser));
 
     let activeVrm = null;
+    let vrmFaceSplit = null; // Separate Fcl_EYE_* / Fcl_BRW_* channels so emotions NEVER open the mouth!
     let robotActor = null;
     let isDisposed = false;
 
@@ -699,7 +700,34 @@ export default {
         vrm.scene.traverse((obj) => { obj.frustumCulled = false; });
         if (vrm.lookAt) vrm.lookAt.target = lookAtTarget;
 
-        // Critical VRM 1.0 fix: prevent emotion presets from blocking 5-vowel mouth lip-sync!
+        // Critical VRM/VRoid fix: VRoid presets (happy/surprised/angry/sad) bind Fcl_ALL_* which
+        // forces the mouth permanently open! Extract separate Fcl_EYE_* & Fcl_BRW_* morph targets
+        // so eyes/brows stay 100% expressive while the mouth is controlled EXCLUSIVELY by lip-sync!
+        const split = { happy: [], angry: [], surprised: [], sad: [] };
+        const mapPatterns = {
+          happy: ['Fcl_BRW_Joy', 'Fcl_EYE_Joy'],
+          angry: ['Fcl_BRW_Angry', 'Fcl_EYE_Angry'],
+          surprised: ['Fcl_BRW_Surprised', 'Fcl_EYE_Surprised', 'Fcl_EYE_Spread'],
+          sad: ['Fcl_BRW_Sorrow', 'Fcl_EYE_Sorrow'],
+        };
+        vrm.scene.traverse((obj) => {
+          if (!obj.isMesh || !obj.morphTargetDictionary || !obj.morphTargetInfluences) return;
+          for (const [mName, idx] of Object.entries(obj.morphTargetDictionary)) {
+            for (const [emo, patterns] of Object.entries(mapPatterns)) {
+              if (patterns.some((p) => mName.endsWith(p))) {
+                split[emo].push({
+                  mesh: obj,
+                  idx,
+                  isEye: mName.includes('_EYE_'),
+                  weight: mName.endsWith('Fcl_EYE_Spread') ? 0.45 : 1.0,
+                });
+              }
+            }
+          }
+        });
+        const hasSplit = Object.values(split).some((arr) => arr.length > 0);
+        vrmFaceSplit = hasSplit ? split : null;
+
         const em = vrm.expressionManager;
         if (em) {
           for (const preset of ['happy', 'angry', 'sad', 'surprised', 'relaxed']) {
@@ -710,7 +738,7 @@ export default {
 
         scene.add(vrm.scene);
         activeVrm = vrm;
-        onStatus?.(`POC-3 v2 준비 완료: ${label} (소리 버튼 클릭!)`);
+        onStatus?.(`POC-3 v4 준비 완료: ${label} (소리 버튼 클릭!)`);
       });
     }
 
@@ -1021,31 +1049,57 @@ export default {
             setBone('rightLowerArm', 0, -0.35, 0);
           }
 
+          const blinkPhase = activeT % 3.1;
+          const blink = blinkPhase > 2.96 ? Math.sin(((blinkPhase - 2.96) / 0.14) * Math.PI) : 0;
+
           const em = activeVrm.expressionManager;
           if (em) {
-            // Total active vowel openness (capped <= 0.68) so morph targets never stack past the chin
+            // Total active vowel openness (capped <= 0.72) so mouth opens naturally and closes 100% cleanly on silence
             const totalVowel = smoothedVowels.aa + smoothedVowels.ih + smoothedVowels.ou + smoothedVowels.ee + smoothedVowels.oh;
-            const vowelScale = totalVowel > 0.68 ? 0.68 / totalVowel : 1.0;
+            const vowelScale = totalVowel > 0.72 ? 0.72 / totalVowel : 1.0;
 
-            // Duck mouth-opening emotion presets proportionally to active vowel openness
-            const mouthOpenRatio = Math.min(1, totalVowel / 0.55);
-            em.setValue('happy', Math.min(0.62, exprHappy) * (1 - mouthOpenRatio * 0.65));
-            em.setValue('angry', Math.min(0.58, exprAngry) * (1 - mouthOpenRatio * 0.35));
-            em.setValue('surprised', Math.min(0.52, exprSurprised) * (1 - mouthOpenRatio * 0.88));
-            em.setValue('sad', Math.min(0.50, exprSad) * (1 - mouthOpenRatio * 0.55));
+            if (vrmFaceSplit) {
+              // Zero out Fcl_ALL_* presets so they NEVER force the mouth open when silent or speaking!
+              em.setValue('happy', 0);
+              em.setValue('angry', 0);
+              em.setValue('surprised', 0);
+              em.setValue('sad', 0);
+            } else {
+              // Fallback for non-VRoid custom VRMs without separate Fcl_EYE_*/Fcl_BRW_* targets
+              const mouthOpenRatio = Math.min(1, totalVowel / 0.55);
+              em.setValue('happy', Math.min(0.35, exprHappy) * (1 - mouthOpenRatio * 0.7));
+              em.setValue('angry', Math.min(0.45, exprAngry) * (1 - mouthOpenRatio * 0.4));
+              em.setValue('surprised', Math.min(0.25, exprSurprised) * (1 - mouthOpenRatio * 0.9));
+              em.setValue('sad', Math.min(0.35, exprSad) * (1 - mouthOpenRatio * 0.6));
+            }
 
             em.setValue('aa', smoothedVowels.aa * vowelScale);
             em.setValue('ih', smoothedVowels.ih * vowelScale);
             em.setValue('ou', smoothedVowels.ou * vowelScale);
             em.setValue('ee', smoothedVowels.ee * vowelScale);
             em.setValue('oh', smoothedVowels.oh * vowelScale);
-
-            const blinkPhase = activeT % 3.1;
-            const blink = blinkPhase > 2.96 ? Math.sin(((blinkPhase - 2.96) / 0.14) * Math.PI) : 0;
             em.setValue('blink', blink);
           }
 
           activeVrm.update(dt);
+
+          // Apply eye & eyebrow emotion morphs AFTER vrm.update(dt) — zero mouth interference!
+          if (vrmFaceSplit) {
+            const emoValues = {
+              happy: exprHappy,
+              angry: exprAngry,
+              surprised: exprSurprised,
+              sad: exprSad,
+            };
+            for (const [emo, targets] of Object.entries(vrmFaceSplit)) {
+              const baseVal = emoValues[emo] || 0;
+              for (const t of targets) {
+                // Eyes yield cleanly to blink; brows stay 100% expressive
+                const v = baseVal * t.weight * (t.isEye ? (1 - blink) : 1);
+                t.mesh.morphTargetInfluences[t.idx] = v;
+              }
+            }
+          }
         }
       },
       resize(w, h) {
