@@ -5,6 +5,17 @@
  */
 export const SCENE_CATALOG = [
   {
+    id: 'audio-lipsync-vrm',
+    title: '09. 음성 실시간 립싱크 (VRM 1.0)',
+    subtitle: '한국어 데모 음성·내 MP3/WAV·마이크 소리를 FFT 포먼트 분석해 아·이·우·에·오 5모음 입 모양을 실시간 동기화',
+    duration: 12.7,
+    tags: ['lipsync', 'web-audio', 'vrm-1.0', 'voice'],
+    accent: '#ec4899',
+    weight: 'VRM 10MB + MP3',
+    badge: 'NEW',
+    loader: () => import('./09-audio-lipsync-vrm.js?v=20261217-5'),
+  },
+  {
     id: 'three-actor-skit',
     title: '08. 출입금지 구역의 삼바 (3인 모캡)',
     subtitle: '공개 모캡/키프레임 3종(RobotExpressive · Xbot · Michelle)이 서로 상호작용하는 9.5초 프리비즈 꽁트',
@@ -12,8 +23,7 @@ export const SCENE_CATALOG = [
     tags: ['mocap', '3-actors', 'previs', 'comedy'],
     accent: '#10b981',
     weight: 'GLB 6.3MB',
-    badge: 'NEW',
-    loader: () => import('./08-three-actor-skit.js?v=20261217-4'),
+    loader: () => import('./08-three-actor-skit.js?v=20261217-5'),
   },
   {
     id: 'video-mocap-vrm',
@@ -23,7 +33,7 @@ export const SCENE_CATALOG = [
     tags: ['mocap', 'mediapipe', 'vrm-1.0', 'video'],
     accent: '#22d3ee',
     weight: 'VRM 10MB + AI',
-    loader: () => import('./07-video-mocap-vrm.js?v=20261217-4'),
+    loader: () => import('./07-video-mocap-vrm.js?v=20261217-5'),
   },
   {
     id: 'cinema-previs-vrm',
@@ -33,7 +43,7 @@ export const SCENE_CATALOG = [
     tags: ['previs', 'camera-work', 'vrm-1.0'],
     accent: '#f59e0b',
     weight: 'VRM 10MB',
-    loader: () => import('./05-cinema-previs-vrm.js?v=20261217-4'),
+    loader: () => import('./05-cinema-previs-vrm.js?v=20261217-5'),
   },
   {
     id: 'vrm-anime-skit',
@@ -43,7 +53,7 @@ export const SCENE_CATALOG = [
     tags: ['vrm-1.0', 'rigged', 'bloom', 'comedy'],
     accent: '#a855f7',
     weight: 'VRM 10MB',
-    loader: () => import('./06-vrm-anime-skit.js?v=20261217-4'),
+    loader: () => import('./06-vrm-anime-skit.js?v=20261217-5'),
   },
   {
     id: 'neon-tunnel',

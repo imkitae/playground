@@ -1,4 +1,4 @@
-import { SCENE_CATALOG } from './scenes/catalog.js?v=20261217-4';
+import { SCENE_CATALOG } from './scenes/catalog.js?v=20261217-5';
 import { ShortsRecorder } from './recorder.js';
 
 // Views
@@ -39,7 +39,7 @@ const recordStatus = document.getElementById('record-status');
 const recIndicator = document.getElementById('rec-indicator');
 const recTimer = document.getElementById('rec-timer');
 
-// VRM & MoCap controls
+// VRM, MoCap & Audio Lip-Sync controls
 const vrmPanel = document.getElementById('vrm-panel');
 const vrmFileInput = document.getElementById('vrm-file-input');
 const vrmStatus = document.getElementById('vrm-status');
@@ -52,6 +52,12 @@ const mocapStatus = document.getElementById('mocap-status');
 const pipBox = document.getElementById('pip-box');
 const pipVideoEl = document.getElementById('pip-video');
 const pipCanvasEl = document.getElementById('pip-canvas');
+const audioPanel = document.getElementById('audio-panel');
+const audioFileInput = document.getElementById('audio-file-input');
+const btnAudioSample = document.getElementById('btn-audio-sample');
+const btnAudioMic = document.getElementById('btn-audio-mic');
+const audioStatus = document.getElementById('audio-status');
+const btnAudioCta = document.getElementById('btn-audio-cta');
 
 // Lazy-initialized Three.js runtime (NOT loaded while on Portal home!)
 let THREE = null;
@@ -228,6 +234,8 @@ function showPortal(updateHash = true) {
     rafId = null;
   }
   pipBox.hidden = true;
+  if (audioPanel) audioPanel.hidden = true;
+  if (btnAudioCta) btnAudioCta.hidden = true;
   playerView.hidden = true;
   portalView.hidden = false;
   setSidebarOpen(false);
@@ -287,6 +295,14 @@ async function openScene(id, updateHash = true) {
       onMocapStatus: (msg) => {
         if (mocapStatus && msg) mocapStatus.textContent = msg;
       },
+      onAudioStatus: (msg) => {
+        if (audioStatus && msg) audioStatus.textContent = msg;
+      },
+      onAudioPlayState: (playing) => {
+        if (!btnAudioCta) return;
+        btnAudioCta.textContent = playing ? '⏸ 음성 일시정지' : '🔊 소리 켜고 립싱크 시작';
+        btnAudioCta.classList.toggle('playing', Boolean(playing));
+      },
     });
 
     state.activeInstance = instance;
@@ -298,6 +314,15 @@ async function openScene(id, updateHash = true) {
     pipBox.hidden = !isMocap;
     if (btnTogglePip) btnTogglePip.textContent = '참고 영상(PiP) 숨기기';
     if (btnMocapWebcam) btnMocapWebcam.classList.remove('active');
+
+    const isAudio = Boolean(instance?.supportsAudioLipsync);
+    if (audioPanel) audioPanel.hidden = !isAudio;
+    if (btnAudioCta) {
+      btnAudioCta.hidden = !isAudio;
+      btnAudioCta.textContent = '🔊 소리 켜고 립싱크 시작';
+      btnAudioCta.classList.remove('playing');
+    }
+    if (btnAudioMic) btnAudioMic.classList.remove('active');
 
     stageLoader.hidden = true;
     fitPhoneFrame();
@@ -357,6 +382,37 @@ btnTogglePip.addEventListener('click', () => {
   pipBox.hidden = !pipBox.hidden;
   btnTogglePip.textContent = pipBox.hidden ? '참고 영상(PiP) 보이기' : '참고 영상(PiP) 숨기기';
 });
+
+if (btnAudioCta) {
+  btnAudioCta.addEventListener('click', () => {
+    state.activeInstance?.toggleAudioPlay?.();
+  });
+}
+
+if (audioFileInput) {
+  audioFileInput.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !state.activeInstance?.loadCustomAudio) return;
+    const blobUrl = URL.createObjectURL(file);
+    state.activeInstance.loadCustomAudio(blobUrl, file.name);
+    if (btnAudioMic) btnAudioMic.classList.remove('active');
+    setSidebarOpen(false);
+  });
+}
+
+if (btnAudioSample) {
+  btnAudioSample.addEventListener('click', () => {
+    state.activeInstance?.resetSampleAudio?.();
+    if (btnAudioMic) btnAudioMic.classList.remove('active');
+  });
+}
+
+if (btnAudioMic) {
+  btnAudioMic.addEventListener('click', async () => {
+    const enabled = await state.activeInstance?.toggleMic?.();
+    btnAudioMic.classList.toggle('active', Boolean(enabled));
+  });
+}
 
 function updateTransportUI() {
   if (!state.activeSpec) return;

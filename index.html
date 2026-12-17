@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Three.js Shorts Studio — Playground</title>
-  <link rel="stylesheet" href="./styles.css?v=20261217-3" />
+  <link rel="stylesheet" href="./styles.css?v=20261217-5" />
   <script type="importmap">
     {
       "imports": {
@@ -73,6 +73,23 @@
         <button class="btn btn-secondary" id="btn-toggle-pip">참고 영상(PiP) 숨기기</button>
         <p class="hint" id="mocap-status">
           샘플 영상의 관절을 추적해 VRM 캐릭터에 실시간 적용합니다.
+        </p>
+      </section>
+
+      <section class="section export-panel" id="audio-panel" hidden>
+        <div class="section-header">
+          <span>AUDIO LIP-SYNC</span>
+        </div>
+        <label class="btn btn-secondary">
+          <span>내 음성 파일 (.mp3/.wav/.m4a)</span>
+          <input type="file" id="audio-file-input" accept="audio/*" hidden />
+        </label>
+        <div class="btn-row">
+          <button class="btn btn-secondary" id="btn-audio-sample">기본 음성</button>
+          <button class="btn btn-secondary" id="btn-audio-mic">마이크</button>
+        </div>
+        <p class="hint" id="audio-status">
+          화면의 [🔊 소리 켜기]를 누르면 한국어 음성에 맞춰 5모음 입 모양이 실시간 반응합니다.
         </p>
       </section>
 
@@ -178,6 +195,10 @@
             </div>
           </div>
 
+          <button class="audio-cta-btn" id="btn-audio-cta" hidden>
+            🔊 소리 켜고 립싱크 시작
+          </button>
+
           <div class="rec-indicator" id="rec-indicator" hidden>
             <span class="rec-dot pulse"></span>
             <span id="rec-timer">REC 00:00</span>
@@ -199,6 +220,6 @@
     <button class="zen-exit-btn" id="btn-exit-zen" hidden>UI 다시 표시 (H)</button>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261217-4"></script>
+  <script type="module" src="./src/main.js?v=20261217-5"></script>
 </body>
 </html>
