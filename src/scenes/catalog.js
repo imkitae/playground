@@ -13,7 +13,7 @@ export const SCENE_CATALOG = [
     accent: '#ec4899',
     weight: 'VRM + GLB + MP3',
     badge: 'POC-3',
-    loader: () => import('./poc-shorts.js?v=20261217-12'),
+    loader: () => import('./poc-shorts.js?v=20261217-13'),
   },
   {
     id: 'audio-lipsync-vrm',

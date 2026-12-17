@@ -1,4 +1,4 @@
-import { SCENE_CATALOG } from './scenes/catalog.js?v=20261217-12';
+import { SCENE_CATALOG } from './scenes/catalog.js?v=20261217-13';
 import { ShortsRecorder } from './recorder.js';
 
 // Views

@@ -20,15 +20,54 @@ function easeOutBack(x) {
   return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
 }
 
-// Caption timeline synced to poc3-diet-ko.mp3 (14.86s)
+// Caption timeline synced to exact measured speech segments of poc3-diet-ko.mp3 (14.86s)
 const CAPTIONS = [
-  { start: 0.0, end: 2.85, text: '야, 나 오늘부터 진짜\n다이어트 시작했거든?', highlight: '다이어트', accent: '#38bdf8' },
-  { start: 2.85, end: 4.60, text: '치킨? 절대 안 먹어!', highlight: '절대 안 먹어!', accent: '#fb7185' },
-  { start: 4.60, end: 6.10, text: '물만 마실 거야!', highlight: '물만', accent: '#38bdf8' },
-  { start: 6.10, end: 7.95, text: '잠깐...?!', highlight: '잠깐...?!', accent: '#facc15' },
-  { start: 7.95, end: 10.10, text: '지금 양념치킨 냄새\n나지 않아?!', highlight: '양념치킨 냄새', accent: '#fb923c' },
-  { start: 10.10, end: 12.80, text: '아, 딱 한 조각은\n0칼로리 맞지?', highlight: '0칼로리', accent: '#a78bfa' },
-  { start: 12.80, end: 14.90, text: '가자! 치킨은 못 참지!', highlight: '치킨은 못 참지!', accent: '#facc15' },
+  {
+    start: 0.0, end: 2.85, emotion: 'confident', highlight: '다이어트', accent: '#38bdf8',
+    lines: [
+      [{ text: '야, ', start: 0.05, end: 0.40 }, { text: '나 오늘부터 진짜', start: 0.60, end: 1.55 }],
+      [{ text: '다이어트 시작했거든?', start: 1.55, end: 2.65 }],
+    ],
+  },
+  {
+    start: 2.85, end: 4.60, emotion: 'emphatic', highlight: '절대 안 먹어!', accent: '#fb7185',
+    lines: [
+      [{ text: '치킨? ', start: 2.95, end: 3.30 }, { text: '절대 안 먹어!', start: 3.55, end: 4.45 }],
+    ],
+  },
+  {
+    start: 4.60, end: 6.10, emotion: 'emphatic', highlight: '물만', accent: '#38bdf8',
+    lines: [
+      [{ text: '물만 마실 거야!', start: 4.70, end: 5.65 }],
+    ],
+  },
+  {
+    start: 6.10, end: 8.15, emotion: 'shock', highlight: '잠깐...?!', accent: '#facc15',
+    lines: [
+      [{ text: '잠깐...?!', start: 6.55, end: 7.75 }],
+    ],
+  },
+  {
+    start: 8.15, end: 10.25, emotion: 'shock', highlight: '양념치킨 냄새', accent: '#fb923c',
+    lines: [
+      [{ text: '지금 양념치킨 냄새', start: 8.25, end: 9.20 }],
+      [{ text: '나지 않아?!', start: 9.20, end: 9.80 }],
+    ],
+  },
+  {
+    start: 10.25, end: 12.80, emotion: 'pleading', highlight: '0칼로리', accent: '#c084fc',
+    lines: [
+      [{ text: '아, ', start: 10.45, end: 10.65 }, { text: '딱 한 조각은', start: 11.00, end: 11.75 }],
+      [{ text: '0칼로리 맞지?', start: 11.75, end: 12.70 }],
+    ],
+  },
+  {
+    start: 12.80, end: 14.90, emotion: 'cheer', highlight: '치킨은 못 참지!', accent: '#facc15',
+    lines: [
+      [{ text: '가자!', start: 12.90, end: 13.25 }],
+      [{ text: '치킨은 못 참지!', start: 13.55, end: 14.85 }],
+    ],
+  },
 ];
 
 // Procedural Web Audio SFX beat schedule
@@ -260,17 +299,18 @@ export default {
 
     // ------------------------------------------------------------------
     // 3. YouTube Shorts Safe-Zone Caption Renderer (Canvas Overlay!)
-    //    Positioned cleanly above bottom 20% UI zone with bold keyword pop!
+    //    Larger typography, lower safe position, audio-synced char-by-char
+    //    reveal + emotion-driven typo motion!
     // ------------------------------------------------------------------
     const capCanvas = document.createElement('canvas');
-    capCanvas.width = 760;
-    capCanvas.height = 240;
+    capCanvas.width = 960;
+    capCanvas.height = 340;
     const cctx = capCanvas.getContext('2d');
     const capTex = track(new THREE.CanvasTexture(capCanvas));
     capTex.colorSpace = THREE.SRGBColorSpace;
 
     const capMesh = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(1.0, 240 / 760)),
+      track(new THREE.PlaneGeometry(1.0, 340 / 960)),
       track(new THREE.MeshBasicMaterial({
         map: capTex,
         transparent: true,
@@ -290,80 +330,132 @@ export default {
       glazeMesh.scale.set(halfW * 1.05, halfH * 1.05, 1);
       glazeMesh.position.set(0, 0, -dist + 0.02);
 
-      // Shorts safe-zone caption sits in lower-middle (~24% from bottom, well above YT bottom bar)
-      const capScale = (halfW * 1.84) / 1.0;
+      // Larger caption seated lower, cleanly above Shorts bottom description bar (~18-20% from bottom)
+      const capScale = (halfW * 1.94) / 1.0;
       capMesh.scale.setScalar(capScale);
-      capMesh.position.set(0, -halfH * 0.50, -dist);
+      capMesh.position.set(0, -halfH * 0.62, -dist);
     }
     layoutCameraAttachments();
 
-    let lastCapKey = '';
-    function drawCaption(cap, localT) {
+    let lastCapFrame = -1;
+    function drawCaption(cap, activeT) {
       if (!cap) return;
-      const pop = easeOutBack(Math.min(1, localT / 0.18));
-      const popBucket = Math.round(pop * 20);
-      const key = `${cap.text}|${popBucket}`;
-      if (key === lastCapKey) return;
-      lastCapKey = key;
+      // Redraw at ~30fps for smooth emotion typo animations without GPU overhead
+      const frameBucket = Math.floor(activeT * 30);
+      if (frameBucket === lastCapFrame) return;
+      lastCapFrame = frameBucket;
 
       const w = capCanvas.width;
       const h = capCanvas.height;
       cctx.clearRect(0, 0, w, h);
 
-      cctx.save();
-      cctx.translate(w / 2, h / 2);
-      const s = 0.86 + pop * 0.14;
-      cctx.scale(s, s);
-      cctx.translate(-w / 2, -h / 2);
-
-      const lines = cap.text.split('\n');
-      const fontSize = lines.length > 1 ? 52 : 56;
-      cctx.font = `900 ${fontSize}px "Pretendard", "Apple SD Gothic Neo", sans-serif`;
+      const numLines = cap.lines.length;
+      const fontSize = numLines > 1 ? 80 : 92;
+      cctx.font = `900 ${fontSize}px "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`;
       cctx.textAlign = 'center';
       cctx.textBaseline = 'middle';
       cctx.lineJoin = 'round';
 
-      const lineH = fontSize * 1.28;
-      const startY = h / 2 - ((lines.length - 1) * lineH) / 2;
+      const lineH = fontSize * 1.30;
+      const startY = h / 2 - ((numLines - 1) * lineH) / 2;
+      let globalCharIdx = 0;
 
-      lines.forEach((line, idx) => {
-        const y = startY + idx * lineH;
-        const hi = cap.highlight;
-        const hiIdx = hi ? line.indexOf(hi) : -1;
+      cap.lines.forEach((segs, lineIdx) => {
+        const fullLine = segs.map((s) => s.text).join('');
+        const hi = cap.highlight || '';
+        const hiStart = hi ? fullLine.indexOf(hi) : -1;
+        const hiEnd = hiStart >= 0 ? hiStart + hi.length : -1;
 
-        if (hiIdx === -1) {
-          cctx.lineWidth = 14;
-          cctx.strokeStyle = 'rgba(10, 12, 22, 0.94)';
-          cctx.strokeText(line, w / 2, y);
-          cctx.fillStyle = '#ffffff';
-          cctx.fillText(line, w / 2, y);
-        } else {
-          const before = line.slice(0, hiIdx);
-          const match = line.slice(hiIdx, hiIdx + hi.length);
-          const after = line.slice(hiIdx + hi.length);
-          const totalW = cctx.measureText(line).width;
-          let curX = w / 2 - totalW / 2;
-
-          cctx.textAlign = 'left';
-          const parts = [
-            { str: before, color: '#ffffff' },
-            { str: match, color: cap.accent || '#facc15' },
-            { str: after, color: '#ffffff' },
-          ];
-          for (const part of parts) {
-            if (!part.str) continue;
-            cctx.lineWidth = 14;
-            cctx.strokeStyle = 'rgba(10, 12, 22, 0.94)';
-            cctx.strokeText(part.str, curX, y);
-            cctx.fillStyle = part.color;
-            cctx.fillText(part.str, curX, y);
-            curX += cctx.measureText(part.str).width;
+        // Pre-measure full line so characters never jitter horizontally as they appear
+        const charEntries = [];
+        let lineCharPos = 0;
+        for (const seg of segs) {
+          const chars = Array.from(seg.text);
+          const nonSpaceCount = Math.max(1, chars.filter((ch) => ch !== ' ').length);
+          let spokenIdx = 0;
+          const segDur = Math.max(0.08, seg.end - seg.start);
+          for (const ch of chars) {
+            const revealAt = seg.start + (spokenIdx / nonSpaceCount) * segDur * 0.88;
+            if (ch !== ' ') spokenIdx++;
+            const cw = cctx.measureText(ch).width;
+            const isHi = hiStart >= 0 && lineCharPos >= hiStart && lineCharPos < hiEnd;
+            charEntries.push({ ch, cw, revealAt, isHi, gIdx: globalCharIdx++ });
+            lineCharPos++;
           }
-          cctx.textAlign = 'center';
+        }
+
+        const totalW = charEntries.reduce((acc, e) => acc + e.cw, 0);
+        let curX = w / 2 - totalW / 2;
+        const baseY = startY + lineIdx * lineH;
+
+        for (const entry of charEntries) {
+          const cx = curX + entry.cw / 2;
+          curX += entry.cw;
+          if (entry.ch === ' ') continue;
+
+          const age = activeT - entry.revealAt;
+          if (age < 0) continue; // Not spoken yet!
+
+          // Crisp per-character pop-in
+          const pop = easeOutBack(Math.min(1, age / 0.13));
+          let scale = 0.25 + pop * 0.75;
+          let ox = 0;
+          let oy = (1 - Math.min(1, pop)) * 22;
+          let rot = 0;
+          let fillColor = entry.isHi ? (cap.accent || '#facc15') : '#ffffff';
+
+          // Emotion-driven typo animation
+          if (cap.emotion === 'confident') {
+            if (entry.isHi) {
+              oy += Math.sin(activeT * 6.5 - entry.gIdx * 0.55) * 4.5;
+              scale *= 1.05;
+            }
+          } else if (cap.emotion === 'emphatic') {
+            // Punchy slam-in on emphatic words
+            const slam = age < 0.14 ? lerp(1.38, 1.0, easeInOutCubic(age / 0.14)) : 1.0;
+            scale *= entry.isHi ? slam * 1.08 : slam;
+            if (entry.isHi) rot = Math.sin(entry.gIdx * 1.9) * 0.045;
+          } else if (cap.emotion === 'shock') {
+            // Anxious comic jitter / tremble!
+            const amp = entry.isHi ? 5.5 : 3.2;
+            ox += Math.sin(activeT * 54 + entry.gIdx * 2.3) * amp;
+            oy += Math.cos(activeT * 47 + entry.gIdx * 1.7) * amp;
+            rot = Math.sin(activeT * 38 + entry.gIdx) * (entry.isHi ? 0.075 : 0.035);
+            if (entry.isHi) scale *= 1.09;
+          } else if (cap.emotion === 'pleading') {
+            // Cute wheedling wave
+            oy += Math.sin(activeT * 7.2 - entry.gIdx * 0.65) * (entry.isHi ? 7.5 : 4.5);
+            rot = Math.sin(activeT * 5.0 - entry.gIdx * 0.5) * 0.04;
+            if (entry.isHi) scale *= 1.08;
+          } else if (cap.emotion === 'cheer') {
+            // Energetic celebratory bounce
+            oy += -Math.abs(Math.sin(activeT * 9.5 - entry.gIdx * 0.55)) * (entry.isHi ? 12 : 6);
+            if (entry.isHi) {
+              scale *= 1.08 + Math.sin(activeT * 12 + entry.gIdx) * 0.04;
+              rot = Math.sin(activeT * 9 - entry.gIdx * 0.6) * 0.05;
+            }
+          }
+
+          cctx.save();
+          cctx.translate(cx + ox, baseY + oy);
+          cctx.rotate(rot);
+          cctx.scale(scale, scale);
+
+          // Deep drop shadow + bold black outline for high Shorts readability
+          cctx.shadowColor = 'rgba(8, 10, 18, 0.72)';
+          cctx.shadowBlur = 10;
+          cctx.shadowOffsetY = 5;
+          cctx.lineWidth = 18;
+          cctx.strokeStyle = 'rgba(10, 12, 22, 0.96)';
+          cctx.strokeText(entry.ch, 0, 0);
+
+          cctx.shadowColor = 'transparent';
+          cctx.fillStyle = fillColor;
+          cctx.fillText(entry.ch, 0, 0);
+          cctx.restore();
         }
       });
 
-      cctx.restore();
       capTex.needsUpdate = true;
     }
 
@@ -521,7 +613,7 @@ export default {
       const eMidLow = bandAvg(480, 1050);
       const eMidHigh = bandAvg(1050, 2200);
       const eHigh = bandAvg(2200, 4200);
-      const gate = Math.max(0, Math.min(1, (rms - 0.014) * 10.5));
+      const gate = Math.max(0, Math.min(1, (rms - 0.010) * 13.5));
 
       const targets = {
         aa: Math.max(0, eMidLow * 1.35 + eMidHigh * 0.4 - eLow * 0.25),
@@ -596,9 +688,18 @@ export default {
         vrm.scene.traverse((obj) => { obj.frustumCulled = false; });
         if (vrm.lookAt) vrm.lookAt.target = lookAtTarget;
 
+        // Critical VRM 1.0 fix: prevent emotion presets from blocking 5-vowel mouth lip-sync!
+        const em = vrm.expressionManager;
+        if (em) {
+          for (const preset of ['happy', 'angry', 'sad', 'surprised', 'relaxed']) {
+            const expr = em.getExpression?.(preset);
+            if (expr) expr.overrideMouth = 'none';
+          }
+        }
+
         scene.add(vrm.scene);
         activeVrm = vrm;
-        onStatus?.(`POC-3 준비 완료: ${label} (상단 소리 버튼 클릭!)`);
+        onStatus?.(`POC-3 v2 준비 완료: ${label} (소리 버튼 클릭!)`);
       });
     }
 
@@ -731,9 +832,9 @@ export default {
         analyzeSpeech(dt);
         const speakBoost = Math.min(1, smoothedRms * 5.8);
 
-        // Update caption overlay
+        // Update audio-synced character-by-character caption overlay
         const activeCap = CAPTIONS.find((c) => activeT >= c.start && activeT < c.end) || CAPTIONS[CAPTIONS.length - 1];
-        drawCaption(activeCap, activeT - activeCap.start);
+        drawCaption(activeCap, activeT);
 
         // Drift sunset dust
         const pos = pGeo.attributes.position;
@@ -911,16 +1012,19 @@ export default {
 
           const em = activeVrm.expressionManager;
           if (em) {
-            em.setValue('aa', smoothedVowels.aa);
-            em.setValue('ih', smoothedVowels.ih);
-            em.setValue('ou', smoothedVowels.ou);
-            em.setValue('ee', smoothedVowels.ee);
-            em.setValue('oh', smoothedVowels.oh);
+            // Slightly duck strong mouth-shaping emotion presets while speaking so 5-vowel lip-sync stays crisp in Cuts 3–5!
+            const emoDuck = 1 - Math.min(0.52, speakBoost * 0.52);
 
-            em.setValue('happy', exprHappy);
-            em.setValue('angry', exprAngry);
-            em.setValue('surprised', exprSurprised);
-            em.setValue('sad', exprSad);
+            em.setValue('happy', Math.min(0.70, exprHappy) * emoDuck);
+            em.setValue('angry', Math.min(0.65, exprAngry) * (0.7 + 0.3 * emoDuck));
+            em.setValue('surprised', Math.min(0.58, exprSurprised) * emoDuck);
+            em.setValue('sad', Math.min(0.55, exprSad) * emoDuck);
+
+            em.setValue('aa', Math.min(1, smoothedVowels.aa * 1.15));
+            em.setValue('ih', Math.min(1, smoothedVowels.ih * 1.15));
+            em.setValue('ou', Math.min(1, smoothedVowels.ou * 1.15));
+            em.setValue('ee', Math.min(1, smoothedVowels.ee * 1.15));
+            em.setValue('oh', Math.min(1, smoothedVowels.oh * 1.15));
 
             const blinkPhase = activeT % 3.1;
             const blink = blinkPhase > 2.96 ? Math.sin(((blinkPhase - 2.96) / 0.14) * Math.PI) : 0;
