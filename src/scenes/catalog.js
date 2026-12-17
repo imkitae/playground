@@ -13,7 +13,7 @@ export const SCENE_CATALOG = [
     accent: '#10b981',
     weight: 'JSON + VRM + GLB',
     badge: 'v2',
-    loader: () => import('./10-storyboard-player.js?v=20261217-23'),
+    loader: () => import('./10-storyboard-player.js?v=20261217-24'),
   },
   {
     id: 'poc-anim-control',

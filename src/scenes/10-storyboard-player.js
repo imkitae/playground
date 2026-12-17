@@ -10,12 +10,12 @@
  * - `caption-overlay.js` : Shorts safe-zone 2D caption renderer
  */
 
-import { validateStoryManifest, VALID_MOODS } from '../pipeline/story-schema.js?v=20261217-22';
-import { compileStoryTimeline, evaluateCameraAt, STAGE_SLOTS } from '../pipeline/shot-compiler.js?v=20261217-22';
-import { createMoodStage, MOOD_PRESETS } from '../pipeline/mood-lighting.js?v=20261217-22';
-import { createPostFX } from '../pipeline/postfx.js?v=20261217-22';
-import { createActorDirector } from '../pipeline/actor-director.js?v=20261217-22';
-import { createCaptionOverlay } from '../pipeline/caption-overlay.js?v=20261217-22';
+import { validateStoryManifest, VALID_MOODS } from '../pipeline/story-schema.js?v=20261217-24';
+import { compileStoryTimeline, evaluateCameraAt, STAGE_SLOTS } from '../pipeline/shot-compiler.js?v=20261217-24';
+import { createMoodStage, MOOD_PRESETS } from '../pipeline/mood-lighting.js?v=20261217-24';
+import { createPostFX } from '../pipeline/postfx.js?v=20261217-24';
+import { createActorDirector } from '../pipeline/actor-director.js?v=20261217-24';
+import { createCaptionOverlay } from '../pipeline/caption-overlay.js?v=20261217-24';
 
 const EPISODES = [
   { id: 'demo-02', label: 'EP.2 월요일 지각 (Night Neon)', url: './assets/stories/demo-02/story.json' },

@@ -81,14 +81,19 @@ function stripMixamoPrefix(rawName) {
 
 /**
  * Retarget a Mixamo AnimationClip (from Xbot.glb) onto a VRM 1.0 normalized rig.
- * Keeps quaternion tracks only so the VRM actor stays cleanly grounded at Y = 0.
+ * - Keeps quaternion tracks only so the VRM actor stays cleanly grounded at Y = 0.
+ * - Normalizes 2-frame additive/pose clips (duration < 0.25s, e.g. `sad_pose`, `sneak_pose`)
+ *   into a clean static hold of their target pose (last keyframe) so they NEVER vibrate at 15Hz.
+ * - Enforces quaternion hemisphere continuity (`dot >= 0`) to prevent 360-degree SLERP flips.
  */
 function retargetMixamoClipToVRM(THREE, sourceClip, mixamoScene, vrm) {
   mixamoScene.updateMatrixWorld(true);
 
+  const isStaticPoseClip = sourceClip.duration < 0.25;
   const restRotationInverse = new THREE.Quaternion();
   const parentRestWorldRotation = new THREE.Quaternion();
   const q = new THREE.Quaternion();
+  const prevQ = new THREE.Quaternion();
   const tracks = [];
 
   for (const track of sourceClip.tracks) {
@@ -114,22 +119,46 @@ function retargetMixamoClipToVRM(THREE, sourceClip, mixamoScene, vrm) {
     mixamoNode.getWorldQuaternion(restRotationInverse).invert();
     mixamoNode.parent.getWorldQuaternion(parentRestWorldRotation);
 
-    const outValues = new Float32Array(track.values.length);
-    for (let i = 0; i < track.values.length; i += 4) {
-      q.fromArray(track.values, i);
+    if (isStaticPoseClip && track.values.length >= 4) {
+      // Hold only the final target pose keyframe so crossFadeTo blends smoothly without 15Hz oscillation
+      const lastOff = track.values.length - 4;
+      q.fromArray(track.values, lastOff);
       q.premultiply(parentRestWorldRotation).multiply(restRotationInverse);
-      // VRM 1.0 normalized rig faces +Z (same as Mixamo); negate X/Z for VRM 0.x only
       if (vrm.meta?.metaVersion === '0') {
         q.x = -q.x;
         q.z = -q.z;
       }
+      const holdTimes = new Float32Array([0, 1.0]);
+      const holdVals = new Float32Array(8);
+      q.toArray(holdVals, 0);
+      q.toArray(holdVals, 4);
+      tracks.push(new THREE.QuaternionKeyframeTrack(`${vrmNode.name}.quaternion`, holdTimes, holdVals));
+      continue;
+    }
+
+    const outValues = new Float32Array(track.values.length);
+    for (let i = 0; i < track.values.length; i += 4) {
+      q.fromArray(track.values, i);
+      q.premultiply(parentRestWorldRotation).multiply(restRotationInverse);
+      if (vrm.meta?.metaVersion === '0') {
+        q.x = -q.x;
+        q.z = -q.z;
+      }
+      // Enforce shortest-arc hemisphere continuity across consecutive keyframes
+      if (i > 0 && prevQ.dot(q) < 0) {
+        q.set(-q.x, -q.y, -q.z, -q.w);
+      }
+      prevQ.copy(q);
       q.toArray(outValues, i);
     }
 
     tracks.push(new THREE.QuaternionKeyframeTrack(`${vrmNode.name}.quaternion`, track.times.slice(), outValues));
   }
 
-  return new THREE.AnimationClip(sourceClip.name, sourceClip.duration, tracks);
+  const outDuration = isStaticPoseClip ? 1.0 : sourceClip.duration;
+  const clip = new THREE.AnimationClip(sourceClip.name, outDuration, tracks);
+  clip.userData = { isStaticPoseClip };
+  return clip;
 }
 
 function groundObjectOnY0(THREE, obj) {
@@ -165,6 +194,8 @@ export function createActorDirector({ THREE, scene }) {
   const gltfLoader = new GLTFLoader();
   gltfLoader.register((parser) => new VRMLoaderPlugin(parser));
 
+  const tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+  const tmpQuat = new THREE.Quaternion();
   const actors = new Map();
   const shadowTex = createContactShadowTexture(THREE);
   const shadowGeo = new THREE.PlaneGeometry(0.95, 0.95);
@@ -360,6 +391,13 @@ export function createActorDirector({ THREE, scene }) {
     if (!nextAction) return;
 
     nextAction.reset();
+    if (nextAction.getClip()?.userData?.isStaticPoseClip) {
+      nextAction.setLoop(THREE.LoopOnce, 1);
+      nextAction.clampWhenFinished = true;
+    } else {
+      nextAction.setLoop(THREE.LoopRepeat, Infinity);
+      nextAction.clampWhenFinished = false;
+    }
     nextAction.setEffectiveTimeScale(timeScale);
     nextAction.setEffectiveWeight(1.0);
     nextAction.play();
@@ -406,7 +444,7 @@ export function createActorDirector({ THREE, scene }) {
     const vrm = actor.vrm;
     const isSpeaking = speakerId === actor.id;
 
-    // 1. Subtle breathing & head lookAt applied AFTER mixer.update(dt)
+    // 1. Subtle breathing & head lookAt applied AFTER mixer.update(dt) via quaternion multiply
     const head = vrm.humanoid?.getNormalizedBoneNode('head');
     if (head && actor.overlay.lookAt && cameraPos) {
       const dx = cameraPos.x - actor.holder.position.x;
@@ -415,13 +453,16 @@ export function createActorDirector({ THREE, scene }) {
       const desiredPitch = THREE.MathUtils.clamp((cameraPos.y - 1.42) * 0.18, -0.22, 0.22);
       actor.smoothHeadYaw = THREE.MathUtils.damp(actor.smoothHeadYaw, desiredYaw, 7.5, dt);
       actor.smoothHeadPitch = THREE.MathUtils.damp(actor.smoothHeadPitch, desiredPitch, 7.5, dt);
-      head.rotation.y += actor.smoothHeadYaw * 0.55;
-      head.rotation.x += actor.smoothHeadPitch * 0.45;
+      tmpEuler.set(actor.smoothHeadPitch * 0.45, actor.smoothHeadYaw * 0.55, 0, 'YXZ');
+      tmpQuat.setFromEuler(tmpEuler);
+      head.quaternion.multiply(tmpQuat);
     }
 
     const chest = vrm.humanoid?.getNormalizedBoneNode('upperChest') || vrm.humanoid?.getNormalizedBoneNode('chest');
     if (chest && actor.overlay.breathing) {
-      chest.rotation.x += Math.sin(elapsed * 2.4) * 0.018;
+      tmpEuler.set(Math.sin(elapsed * 2.4) * 0.018, 0, 0, 'YXZ');
+      tmpQuat.setFromEuler(tmpEuler);
+      chest.quaternion.multiply(tmpQuat);
     }
 
     // 2. Zero out Fcl_ALL_* bundled presets so mouth NEVER gets locked open
