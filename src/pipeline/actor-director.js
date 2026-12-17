@@ -298,6 +298,8 @@ export function createActorDirector({ THREE, scene }) {
         expression: 'neutral',
         smoothHeadYaw: 0,
         smoothHeadPitch: 0,
+        lastHeadOverlayQ: new THREE.Quaternion(),
+        lastChestOverlayQ: new THREE.Quaternion(),
         blinkTimer: 1.8,
         blinkWeight: 0,
         overlay: { lookAt: true, lipsync: true, autoBlink: true, breathing: true },
@@ -390,14 +392,11 @@ export function createActorDirector({ THREE, scene }) {
     const nextAction = actor.actions.get(clipKey);
     if (!nextAction) return;
 
+    // Static pose clips already hold identical [q, q] keyframes over 1.0s,
+    // so LoopRepeat keeps mixer writing the exact base pose every frame with 0 jitter.
     nextAction.reset();
-    if (nextAction.getClip()?.userData?.isStaticPoseClip) {
-      nextAction.setLoop(THREE.LoopOnce, 1);
-      nextAction.clampWhenFinished = true;
-    } else {
-      nextAction.setLoop(THREE.LoopRepeat, Infinity);
-      nextAction.clampWhenFinished = false;
-    }
+    nextAction.setLoop(THREE.LoopRepeat, Infinity);
+    nextAction.clampWhenFinished = false;
     nextAction.setEffectiveTimeScale(timeScale);
     nextAction.setEffectiveWeight(1.0);
     nextAction.play();
@@ -444,8 +443,11 @@ export function createActorDirector({ THREE, scene }) {
     const vrm = actor.vrm;
     const isSpeaking = speakerId === actor.id;
 
-    // 1. Subtle breathing & head lookAt applied AFTER mixer.update(dt) via quaternion multiply
+    // 1. Subtle breathing & head lookAt applied AFTER mixer.update(dt) via quaternion multiply.
+    // Saved in lastHeadOverlayQ / lastChestOverlayQ and undone before the next frame's mixer.update()
+    // so rotation can NEVER accumulate across frames.
     const head = vrm.humanoid?.getNormalizedBoneNode('head');
+    actor.lastHeadOverlayQ.identity();
     if (head && actor.overlay.lookAt && cameraPos) {
       const dx = cameraPos.x - actor.holder.position.x;
       const dz = Math.max(0.5, cameraPos.z - actor.holder.position.z);
@@ -454,15 +456,16 @@ export function createActorDirector({ THREE, scene }) {
       actor.smoothHeadYaw = THREE.MathUtils.damp(actor.smoothHeadYaw, desiredYaw, 7.5, dt);
       actor.smoothHeadPitch = THREE.MathUtils.damp(actor.smoothHeadPitch, desiredPitch, 7.5, dt);
       tmpEuler.set(actor.smoothHeadPitch * 0.45, actor.smoothHeadYaw * 0.55, 0, 'YXZ');
-      tmpQuat.setFromEuler(tmpEuler);
-      head.quaternion.multiply(tmpQuat);
+      actor.lastHeadOverlayQ.setFromEuler(tmpEuler);
+      head.quaternion.multiply(actor.lastHeadOverlayQ);
     }
 
     const chest = vrm.humanoid?.getNormalizedBoneNode('upperChest') || vrm.humanoid?.getNormalizedBoneNode('chest');
+    actor.lastChestOverlayQ.identity();
     if (chest && actor.overlay.breathing) {
       tmpEuler.set(Math.sin(elapsed * 2.4) * 0.018, 0, 0, 'YXZ');
-      tmpQuat.setFromEuler(tmpEuler);
-      chest.quaternion.multiply(tmpQuat);
+      actor.lastChestOverlayQ.setFromEuler(tmpEuler);
+      chest.quaternion.multiply(actor.lastChestOverlayQ);
     }
 
     // 2. Zero out Fcl_ALL_* bundled presets so mouth NEVER gets locked open
@@ -549,6 +552,21 @@ export function createActorDirector({ THREE, scene }) {
       actor.holder.position.x = THREE.MathUtils.damp(actor.holder.position.x, actor.targetPos.x, 8, safeDt);
       actor.holder.position.z = THREE.MathUtils.damp(actor.holder.position.z, actor.targetPos.z, 8, safeDt);
       actor.holder.rotation.y = THREE.MathUtils.damp(actor.holder.rotation.y, actor.targetRotY, 8, safeDt);
+
+      // Undo previous frame's procedural bone overlays before mixer.update(dt)
+      // so bones without active tracks can never accumulate rotation.
+      if (actor.kind === 'vrm' && actor.vrm) {
+        const head = actor.vrm.humanoid?.getNormalizedBoneNode('head');
+        if (head && actor.lastHeadOverlayQ) {
+          tmpQuat.copy(actor.lastHeadOverlayQ).invert();
+          head.quaternion.multiply(tmpQuat);
+        }
+        const chest = actor.vrm.humanoid?.getNormalizedBoneNode('upperChest') || actor.vrm.humanoid?.getNormalizedBoneNode('chest');
+        if (chest && actor.lastChestOverlayQ) {
+          tmpQuat.copy(actor.lastChestOverlayQ).invert();
+          chest.quaternion.multiply(tmpQuat);
+        }
+      }
 
       // Step 1: Base AnimationMixer update
       actor.mixer.update(safeDt);
