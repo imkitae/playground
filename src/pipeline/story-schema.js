@@ -183,6 +183,9 @@ export function validateStoryManifest(manifest) {
       if (shot.storyboardId !== undefined && !storyboardIds.has(shot.storyboardId)) {
         errors.push(`${label}.storyboardId '${shot.storyboardId}' not found in assets.storyboards`);
       }
+      if (shot.focusActorId !== undefined && !actorIds.has(shot.focusActorId)) {
+        errors.push(`${label}.focusActorId '${shot.focusActorId}' not found in assets.actors`);
+      }
 
       if (shot.visibleLayers !== undefined) {
         if (!Array.isArray(shot.visibleLayers)) {

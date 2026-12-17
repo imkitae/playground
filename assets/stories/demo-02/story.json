@@ -37,15 +37,16 @@
     {
       "id": "shot_01",
       "start": 0.0,
-      "duration": 5.10,
+      "duration": 3.40,
       "storyboardId": "sb_01",
       "shotType": "HIGH",
+      "focusActorId": "hero",
       "cameraMove": "shake",
-      "transition": "cut",
+      "transition": "fade",
       "visibleLayers": ["sky_bg"],
       "visibleProps": ["vending"],
       "actors": [
-        { "actorId": "hero", "slot": "right", "facing": "camera", "motionClip": "sneak_pose", "expression": "surprised" },
+        { "actorId": "hero", "slot": "right", "facing": "camera", "motionClip": "shocked", "expression": "surprised" },
         { "actorId": "bot", "slot": "left", "facing": "partner", "motionClip": "Running", "expression": "surprised" }
       ],
       "dialogue": {
@@ -57,21 +58,47 @@
         "accent": "#facc15"
       },
       "sfx": [
-        { "audioId": "sfx_shock", "at": 0.15, "volume": 0.85 }
+        { "audioId": "sfx_shock", "at": 0.12, "volume": 0.85 }
       ]
     },
     {
-      "id": "shot_02",
+      "id": "shot_02_react",
+      "start": 3.40,
+      "duration": 1.70,
+      "storyboardId": "sb_01",
+      "shotType": "CU",
+      "focusActorId": "bot",
+      "cameraMove": "zoom_punch",
+      "transition": "cut",
+      "visibleLayers": ["sky_bg"],
+      "visibleProps": ["vending"],
+      "actors": [
+        { "actorId": "hero", "slot": "right", "facing": "camera", "motionClip": "shocked", "expression": "surprised" },
+        { "actorId": "bot", "slot": "left", "facing": "partner", "motionClip": "Jump", "expression": "surprised" }
+      ],
+      "dialogue": {
+        "actorId": "hero",
+        "audioId": "voice_main",
+        "text": "어, 잠깐! 지금 몇 시야? 9시 5분이라고?!",
+        "highlight": ["9시 5분이라고?!"],
+        "emotion": "shock",
+        "accent": "#facc15"
+      },
+      "sfx": []
+    },
+    {
+      "id": "shot_03",
       "start": 5.10,
       "duration": 4.40,
       "storyboardId": "sb_02",
       "shotType": "CU",
+      "focusActorId": "hero",
       "cameraMove": "zoom_punch",
       "transition": "whip",
       "visibleLayers": ["sky_bg"],
       "visibleProps": ["vending"],
       "actors": [
-        { "actorId": "hero", "slot": "right", "facing": "camera", "motionClip": "headShake", "expression": "angry" },
+        { "actorId": "hero", "slot": "right", "facing": "partner", "motionClip": "emphatic", "expression": "angry" },
         { "actorId": "bot", "slot": "left", "facing": "partner", "motionClip": "No", "expression": "angry" }
       ],
       "dialogue": {
@@ -87,18 +114,19 @@
       ]
     },
     {
-      "id": "shot_03",
+      "id": "shot_04",
       "start": 9.50,
-      "duration": 5.60,
+      "duration": 3.80,
       "storyboardId": "sb_03",
       "shotType": "OTS",
+      "focusActorId": "hero",
       "cameraMove": "push_in",
       "transition": "cut",
       "visibleLayers": ["sky_bg"],
       "visibleProps": ["vending"],
       "actors": [
-        { "actorId": "hero", "slot": "center", "facing": "camera", "motionClip": "sad_pose", "expression": "sad" },
-        { "actorId": "bot", "slot": "far_left", "facing": "partner", "motionClip": "ThumbsUp", "expression": "neutral" }
+        { "actorId": "hero", "slot": "right", "facing": "partner", "motionClip": "sad", "expression": "sad" },
+        { "actorId": "bot", "slot": "left", "facing": "partner", "motionClip": "Idle", "expression": "neutral" }
       ],
       "dialogue": {
         "actorId": "hero",
@@ -113,18 +141,44 @@
       ]
     },
     {
-      "id": "shot_04",
-      "start": 15.10,
-      "duration": 4.53,
-      "storyboardId": "sb_04",
-      "shotType": "LOW",
-      "cameraMove": "pull_out",
+      "id": "shot_05_react",
+      "start": 13.30,
+      "duration": 1.80,
+      "storyboardId": "sb_03",
+      "shotType": "CU",
+      "focusActorId": "bot",
+      "cameraMove": "push_in",
       "transition": "cut",
       "visibleLayers": ["sky_bg"],
       "visibleProps": ["vending"],
       "actors": [
-        { "actorId": "hero", "slot": "center", "facing": "camera", "motionClip": "agree", "expression": "happy" },
-        { "actorId": "bot", "slot": "right", "facing": "camera", "motionClip": "Dance", "expression": "happy" }
+        { "actorId": "hero", "slot": "right", "facing": "partner", "motionClip": "sad", "expression": "sad" },
+        { "actorId": "bot", "slot": "left", "facing": "camera", "motionClip": "ThumbsUp", "expression": "neutral" }
+      ],
+      "dialogue": {
+        "actorId": "hero",
+        "audioId": "voice_main",
+        "text": "아, 무음 모드였네... 오늘도 지각 확정이잖아!",
+        "highlight": ["지각 확정"],
+        "emotion": "pleading",
+        "accent": "#c084fc"
+      },
+      "sfx": []
+    },
+    {
+      "id": "shot_06",
+      "start": 15.10,
+      "duration": 4.53,
+      "storyboardId": "sb_04",
+      "shotType": "LOW",
+      "focusActorId": "hero",
+      "cameraMove": "pull_out",
+      "transition": "whip",
+      "visibleLayers": ["sky_bg"],
+      "visibleProps": ["vending"],
+      "actors": [
+        { "actorId": "hero", "slot": "right", "facing": "camera", "motionClip": "cheer", "expression": "happy" },
+        { "actorId": "bot", "slot": "left", "facing": "camera", "motionClip": "Dance", "expression": "happy" }
       ],
       "dialogue": {
         "actorId": "hero",

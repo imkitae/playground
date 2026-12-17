@@ -2,7 +2,7 @@
   "schemaVersion": "1.0",
   "meta": {
     "id": "demo-01",
-    "title": "오늘부터 다이어트? (story.json 구동 데모)",
+    "title": "오늘부터 다이어트? (EP.1 Golden Hour)",
     "aspect": "9:16",
     "fps": 60,
     "totalDuration": 14.9,
@@ -41,7 +41,7 @@
       "storyboardId": "sb_01",
       "shotType": "WS",
       "cameraMove": "push_in",
-      "transition": "cut",
+      "transition": "fade",
       "visibleLayers": ["sky_bg"],
       "visibleProps": ["vending"],
       "actors": [
@@ -61,16 +61,17 @@
     {
       "id": "shot_02",
       "start": 2.85,
-      "duration": 3.25,
+      "duration": 2.15,
       "storyboardId": "sb_02",
-      "shotType": "MS",
+      "shotType": "OTS",
+      "focusActorId": "hero",
       "cameraMove": "push_in",
       "transition": "cut",
       "visibleLayers": ["sky_bg"],
       "visibleProps": ["vending"],
       "actors": [
         { "actorId": "hero", "slot": "left", "facing": "partner", "motionClip": "emphatic", "expression": "angry" },
-        { "actorId": "bot", "slot": "right", "facing": "partner", "motionClip": "No", "expression": "surprised" }
+        { "actorId": "bot", "slot": "right", "facing": "partner", "motionClip": "Idle", "expression": "surprised" }
       ],
       "dialogue": {
         "actorId": "hero",
@@ -85,11 +86,37 @@
       ]
     },
     {
-      "id": "shot_03",
-      "start": 6.10,
-      "duration": 4.00,
-      "storyboardId": "sb_03",
+      "id": "shot_03_react",
+      "start": 5.00,
+      "duration": 1.10,
+      "storyboardId": "sb_02",
       "shotType": "CU",
+      "focusActorId": "bot",
+      "cameraMove": "zoom_punch",
+      "transition": "cut",
+      "visibleLayers": ["sky_bg"],
+      "visibleProps": ["vending"],
+      "actors": [
+        { "actorId": "hero", "slot": "left", "facing": "partner", "motionClip": "emphatic", "expression": "angry" },
+        { "actorId": "bot", "slot": "right", "facing": "partner", "motionClip": "No", "expression": "surprised" }
+      ],
+      "dialogue": {
+        "actorId": "hero",
+        "audioId": "voice_main",
+        "text": "치킨? 절대 안 먹어! 물만 마실 거야!",
+        "highlight": ["물만"],
+        "emotion": "emphatic",
+        "accent": "#fb7185"
+      },
+      "sfx": []
+    },
+    {
+      "id": "shot_04",
+      "start": 6.10,
+      "duration": 2.75,
+      "storyboardId": "sb_03",
+      "shotType": "ECU",
+      "focusActorId": "hero",
       "cameraMove": "zoom_punch",
       "transition": "whip",
       "visibleLayers": ["sky_bg"],
@@ -107,22 +134,47 @@
         "accent": "#facc15"
       },
       "sfx": [
-        { "audioId": "sfx_shock", "at": 0.05, "volume": 0.9 }
+        { "audioId": "sfx_shock", "at": 0.04, "volume": 0.9 }
       ]
     },
     {
-      "id": "shot_04",
-      "start": 10.10,
-      "duration": 4.80,
-      "storyboardId": "sb_04",
-      "shotType": "LOW",
-      "cameraMove": "pull_out",
+      "id": "shot_05_react",
+      "start": 8.85,
+      "duration": 1.25,
+      "storyboardId": "sb_03",
+      "shotType": "MS",
+      "cameraMove": "shake",
       "transition": "cut",
       "visibleLayers": ["sky_bg"],
       "visibleProps": ["vending"],
       "actors": [
+        { "actorId": "hero", "slot": "left", "facing": "partner", "motionClip": "shocked", "expression": "surprised" },
+        { "actorId": "bot", "slot": "right", "facing": "camera", "motionClip": "ThumbsUp", "expression": "neutral" }
+      ],
+      "dialogue": {
+        "actorId": "hero",
+        "audioId": "voice_main",
+        "text": "잠깐...?! 지금 양념치킨 냄새 나지 않아?!",
+        "highlight": ["양념치킨 냄새"],
+        "emotion": "shock",
+        "accent": "#facc15"
+      },
+      "sfx": []
+    },
+    {
+      "id": "shot_06",
+      "start": 10.10,
+      "duration": 4.80,
+      "storyboardId": "sb_04",
+      "shotType": "LOW",
+      "focusActorId": "hero",
+      "cameraMove": "pull_out",
+      "transition": "whip",
+      "visibleLayers": ["sky_bg"],
+      "visibleProps": ["vending"],
+      "actors": [
         { "actorId": "hero", "slot": "left", "facing": "camera", "motionClip": "cheer", "expression": "happy" },
-        { "actorId": "bot", "slot": "right", "facing": "partner", "motionClip": "Dance", "expression": "happy" }
+        { "actorId": "bot", "slot": "right", "facing": "camera", "motionClip": "Dance", "expression": "happy" }
       ],
       "dialogue": {
         "actorId": "hero",

@@ -1,23 +1,27 @@
 /**
- * Hybrid Actor Director (`three@0.186.1` + `@pixiv/three-vrm@3.6.1`).
+ * Hybrid Actor Director v2 (`three@0.186.1` + `@pixiv/three-vrm@3.6.1`).
  *
- * Implements GATE-0 locked Hybrid Animation Architecture following `threejs-animation` & `threejs-loaders`:
- * 1. Base full-body acting: reusable motion clips via `THREE.AnimationMixer` + `crossFadeTo`.
- *    - GLB actors (e.g. RobotExpressive.glb) play native embedded clips with smooth crossfading.
- *    - VRM 1.0 actors retarget real Mixamo clips from `assets/models/Xbot.glb` onto normalized
- *      VRM humanoid bones via rest-pose quaternion conjugation (keeping hips grounded at Y=0).
- * 2. Procedural overlay (strictly AFTER `mixer.update(dt)`):
- *    - Frame-rate-independent damping (`THREE.MathUtils.damp`)
- *    - Camera lookAt head turn, auto-blink, subtle breathing/accent
- *    - 5-vowel FFT lip-sync (`aa`, `ih`, `ou`, `ee`, `oh`, sum capped <= 0.72)
- *    - Decoupled VRoid `Fcl_EYE_*` & `Fcl_BRW_*` expressions applied AFTER `vrm.update(dt)`
- *      so mouth closes cleanly on silence.
- * 3. Clean GPU/mixer disposal: `mixer.stopAllAction(); mixer.uncacheRoot(root);` + deep dispose.
+ * Implements GATE-0 locked Hybrid Animation Architecture:
+ * 1. Multi-source reusable motion pool via `THREE.AnimationMixer` + `crossFadeTo`:
+ *    - Shared Mixamo library: `Xbot.glb` (`idle`, `agree`, `headShake`, `sad_pose`,
+ *      `sneak_pose`, `walk`, `run`) + `Michelle.glb` (`SambaDance`).
+ *    - Native `.vrma` hook (`loadVrmaClip`) ready for `@pixiv/three-vrm-animation`.
+ *    - 2-frame pose clips (`duration < 0.25s`) normalized to static `[q, q]` holds
+ *      and played in `LoopRepeat` (zero 15Hz jitter, zero mixer pause).
+ *    - Quaternion hemisphere continuity (`dot >= 0`) enforced across every track.
+ * 2. Accumulation-proof procedural acting overlay (strictly AFTER `mixer.update(dt)`):
+ *    - Every overlaid bone delta is stored in `actor.overlayDeltas` and undone
+ *      via `.invert()` right before the next frame's `mixer.update(dt)`.
+ *    - Partner-aware / Camera-aware `lookAt`, breathing, auto-blink.
+ *    - Voice-energy-driven conversational acting (head nod/tilt, chest emphasis,
+ *      intent-specific arm/forearm gesture cadence synced to vocal amplitude).
+ *    - 5-vowel FFT lip-sync (sum capped <= 0.72) + decoupled `Fcl_EYE_*`/`Fcl_BRW_*`
+ *      expressions applied AFTER `vrm.update(dt)` so mouth closes cleanly on silence.
  */
 
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
-import { createContactShadowTexture } from './mood-lighting.js?v=20261217-22';
+import { createContactShadowTexture } from './mood-lighting.js?v=20261218-01';
 
 const MIXAMO_TO_VRM_BONE = Object.freeze({
   Hips: 'hips',
@@ -44,21 +48,22 @@ const MIXAMO_TO_VRM_BONE = Object.freeze({
   RightToeBase: 'rightToes',
 });
 
-// Semantic StoryManifest clip aliases -> real Mixamo clip in Xbot.glb + playback feel
+// Semantic StoryManifest clip aliases -> real Mixamo clip + playback feel + gesture style
 const VRM_CLIP_ALIASES = Object.freeze({
-  idle:       { mixamo: 'idle',       timeScale: 1.0 },
-  agree:      { mixamo: 'agree',      timeScale: 1.0 },
-  headShake:  { mixamo: 'headShake',  timeScale: 1.0 },
-  sad_pose:   { mixamo: 'sad_pose',   timeScale: 1.0 },
-  sneak_pose: { mixamo: 'sneak_pose', timeScale: 1.0 },
-  walk:       { mixamo: 'walk',       timeScale: 1.0 },
-  run:        { mixamo: 'run',        timeScale: 0.95 },
-  // Semantic aliases used by story.json manifests
-  confident:  { mixamo: 'agree',      timeScale: 0.92 },
-  emphatic:   { mixamo: 'headShake',  timeScale: 1.08 },
-  shocked:    { mixamo: 'sneak_pose', timeScale: 1.15 },
-  cheer:      { mixamo: 'agree',      timeScale: 1.25 },
-  sad:        { mixamo: 'sad_pose',   timeScale: 1.0 },
+  idle:       { mixamo: 'idle',       timeScale: 1.0,  style: 'idle' },
+  agree:      { mixamo: 'agree',      timeScale: 0.95, style: 'confident' },
+  headShake:  { mixamo: 'headShake',  timeScale: 1.0,  style: 'emphatic' },
+  sad_pose:   { mixamo: 'sad_pose',   timeScale: 1.0,  style: 'sad' },
+  sneak_pose: { mixamo: 'sneak_pose', timeScale: 1.0,  style: 'shocked' },
+  walk:       { mixamo: 'walk',       timeScale: 1.0,  style: 'idle' },
+  run:        { mixamo: 'run',        timeScale: 0.95, style: 'idle' },
+  dance:      { mixamo: 'SambaDance', timeScale: 0.85, style: 'cheer' },
+  // Semantic acting aliases for story.json
+  confident:  { mixamo: 'agree',      timeScale: 0.92, style: 'confident' },
+  emphatic:   { mixamo: 'headShake',  timeScale: 1.05, style: 'emphatic' },
+  shocked:    { mixamo: 'sneak_pose', timeScale: 1.0,  style: 'shocked' },
+  cheer:      { mixamo: 'SambaDance', timeScale: 0.82, style: 'cheer' },
+  sad:        { mixamo: 'sad_pose',   timeScale: 1.0,  style: 'sad' },
 });
 
 const VROID_EYE_BROW_RECIPES = Object.freeze({
@@ -75,16 +80,25 @@ const MANAGED_VROID_MORPHS = [
   'Fcl_BRW_Joy', 'Fcl_BRW_Angry', 'Fcl_BRW_Surprised', 'Fcl_BRW_Sorrow', 'Fcl_BRW_Fun',
 ];
 
+const OVERLAY_BONES = [
+  'head',
+  'upperChest',
+  'chest',
+  'leftUpperArm',
+  'rightUpperArm',
+  'leftLowerArm',
+  'rightLowerArm',
+];
+
 function stripMixamoPrefix(rawName) {
   return rawName.replace(/^mixamorig:?/i, '');
 }
 
 /**
- * Retarget a Mixamo AnimationClip (from Xbot.glb) onto a VRM 1.0 normalized rig.
+ * Retarget a Mixamo AnimationClip onto a VRM 1.0 normalized rig.
  * - Keeps quaternion tracks only so the VRM actor stays cleanly grounded at Y = 0.
- * - Normalizes 2-frame additive/pose clips (duration < 0.25s, e.g. `sad_pose`, `sneak_pose`)
- *   into a clean static hold of their target pose (last keyframe) so they NEVER vibrate at 15Hz.
- * - Enforces quaternion hemisphere continuity (`dot >= 0`) to prevent 360-degree SLERP flips.
+ * - Normalizes 2-frame pose clips (duration < 0.25s) into a clean static `[q, q]` hold.
+ * - Enforces shortest-arc quaternion hemisphere continuity (`dot >= 0`).
  */
 function retargetMixamoClipToVRM(THREE, sourceClip, mixamoScene, vrm) {
   mixamoScene.updateMatrixWorld(true);
@@ -120,7 +134,6 @@ function retargetMixamoClipToVRM(THREE, sourceClip, mixamoScene, vrm) {
     mixamoNode.parent.getWorldQuaternion(parentRestWorldRotation);
 
     if (isStaticPoseClip && track.values.length >= 4) {
-      // Hold only the final target pose keyframe so crossFadeTo blends smoothly without 15Hz oscillation
       const lastOff = track.values.length - 4;
       q.fromArray(track.values, lastOff);
       q.premultiply(parentRestWorldRotation).multiply(restRotationInverse);
@@ -144,7 +157,6 @@ function retargetMixamoClipToVRM(THREE, sourceClip, mixamoScene, vrm) {
         q.x = -q.x;
         q.z = -q.z;
       }
-      // Enforce shortest-arc hemisphere continuity across consecutive keyframes
       if (i > 0 && prevQ.dot(q) < 0) {
         q.set(-q.x, -q.y, -q.z, -q.w);
       }
@@ -186,10 +198,6 @@ function disposeObjectTree(root) {
   });
 }
 
-/**
- * Create an ActorDirector managing VRM + GLB actors, shared Mixamo clip library,
- * AnimationMixer crossfades, and post-mixer procedural overlays.
- */
 export function createActorDirector({ THREE, scene }) {
   const gltfLoader = new GLTFLoader();
   gltfLoader.register((parser) => new VRMLoaderPlugin(parser));
@@ -197,6 +205,7 @@ export function createActorDirector({ THREE, scene }) {
   const tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
   const tmpQuat = new THREE.Quaternion();
   const actors = new Map();
+
   const shadowTex = createContactShadowTexture(THREE);
   const shadowGeo = new THREE.PlaneGeometry(0.95, 0.95);
   const shadowMat = new THREE.MeshBasicMaterial({
@@ -206,12 +215,16 @@ export function createActorDirector({ THREE, scene }) {
     opacity: 0.75,
   });
 
-  let mixamoLibPromise = null;
-  async function loadMixamoLibrary() {
-    if (!mixamoLibPromise) {
-      mixamoLibPromise = gltfLoader.loadAsync('./assets/models/Xbot.glb').catch(() => null);
+  // Shared Mixamo motion pack (Xbot + Michelle) loaded once
+  let mixamoPacksPromise = null;
+  async function loadMixamoLibraries() {
+    if (!mixamoPacksPromise) {
+      mixamoPacksPromise = Promise.all([
+        gltfLoader.loadAsync('./assets/models/Xbot.glb').catch(() => null),
+        gltfLoader.loadAsync('./assets/models/Michelle.glb').catch(() => null),
+      ]);
     }
-    return mixamoLibPromise;
+    return mixamoPacksPromise;
   }
 
   function makeContactShadow() {
@@ -250,11 +263,10 @@ export function createActorDirector({ THREE, scene }) {
         if (obj.isMesh || obj.isSkinnedMesh) {
           obj.castShadow = true;
           obj.receiveShadow = true;
-          obj.frustumCulled = false; // threejs-animation rule for skinned meshes
+          obj.frustumCulled = false;
         }
       });
 
-      // Collect face morph meshes for decoupled eye/brow expressions
       const faceMeshes = [];
       vrm.scene.traverse((obj) => {
         if (obj.isMesh && obj.morphTargetDictionary && obj.morphTargetInfluences) {
@@ -270,15 +282,21 @@ export function createActorDirector({ THREE, scene }) {
       const mixer = new THREE.AnimationMixer(vrm.scene);
       const actions = new Map();
 
-      // Retarget Mixamo clips from shared Xbot.glb onto VRM 1.0 normalized rig
-      const mixamoGltf = await loadMixamoLibrary();
-      if (mixamoGltf && mixamoGltf.animations?.length) {
-        for (const clip of mixamoGltf.animations) {
-          const retargeted = retargetMixamoClipToVRM(THREE, clip, mixamoGltf.scene, vrm);
-          if (retargeted.tracks.length > 0) {
+      const mixamoPacks = await loadMixamoLibraries();
+      for (const pack of mixamoPacks) {
+        if (!pack || !pack.animations?.length) continue;
+        for (const clip of pack.animations) {
+          if (clip.name === 'TPose') continue;
+          const retargeted = retargetMixamoClipToVRM(THREE, clip, pack.scene, vrm);
+          if (retargeted.tracks.length > 0 && !actions.has(clip.name)) {
             actions.set(clip.name, mixer.clipAction(retargeted));
           }
         }
+      }
+
+      const overlayDeltas = new Map();
+      for (const boneName of OVERLAY_BONES) {
+        overlayDeltas.set(boneName, new THREE.Quaternion());
       }
 
       const actor = {
@@ -293,13 +311,16 @@ export function createActorDirector({ THREE, scene }) {
         actions,
         activeAction: null,
         activeClipName: '',
+        actingStyle: 'idle',
         targetPos: new THREE.Vector3(),
         targetRotY: 0,
+        facing: 'camera',
+        partnerPos: null,
         expression: 'neutral',
         smoothHeadYaw: 0,
         smoothHeadPitch: 0,
-        lastHeadOverlayQ: new THREE.Quaternion(),
-        lastChestOverlayQ: new THREE.Quaternion(),
+        smoothSpeech: 0,
+        overlayDeltas,
         blinkTimer: 1.8,
         blinkWeight: 0,
         overlay: { lookAt: true, lipsync: true, autoBlink: true, breathing: true },
@@ -311,7 +332,7 @@ export function createActorDirector({ THREE, scene }) {
 
     // Standard rigged GLB actor (e.g. RobotExpressive.glb)
     const root = gltf.scene;
-    root.scale.setScalar(scale * 0.34); // RobotExpressive default height ~4.6m -> ~1.56m
+    root.scale.setScalar(scale * 0.34);
     root.traverse((obj) => {
       if (obj.isMesh || obj.isSkinnedMesh) {
         obj.castShadow = true;
@@ -347,8 +368,11 @@ export function createActorDirector({ THREE, scene }) {
       actions,
       activeAction: null,
       activeClipName: '',
+      actingStyle: 'idle',
       targetPos: new THREE.Vector3(),
       targetRotY: 0,
+      facing: 'camera',
+      partnerPos: null,
       expression: 'neutral',
       overlay: { lookAt: true, lipsync: false, autoBlink: false, breathing: true },
       visible: true,
@@ -366,7 +390,7 @@ export function createActorDirector({ THREE, scene }) {
     await Promise.all(specs.map((spec) => loadActor(spec)));
   }
 
-  function playClip(actor, requestedClip, fadeDuration = 0.28) {
+  function playClip(actor, requestedClip, fadeDuration = 0.25) {
     if (!actor.actions.size) return;
 
     let clipKey = requestedClip;
@@ -377,8 +401,12 @@ export function createActorDirector({ THREE, scene }) {
       if (alias && actor.actions.has(alias.mixamo)) {
         clipKey = alias.mixamo;
         timeScale = alias.timeScale;
-      } else if (!actor.actions.has(clipKey)) {
+        actor.actingStyle = alias.style;
+      } else if (actor.actions.has(clipKey)) {
+        actor.actingStyle = 'confident';
+      } else {
         clipKey = actor.actions.has('idle') ? 'idle' : actor.actions.keys().next().value;
+        actor.actingStyle = 'idle';
       }
     } else if (!actor.actions.has(clipKey)) {
       clipKey = actor.actions.has('Idle') ? 'Idle' : actor.actions.keys().next().value;
@@ -404,14 +432,14 @@ export function createActorDirector({ THREE, scene }) {
     if (actor.activeAction && actor.activeAction !== nextAction) {
       actor.activeAction.crossFadeTo(nextAction, fadeDuration, false);
     } else {
-      nextAction.fadeIn(Math.min(0.2, fadeDuration));
+      nextAction.fadeIn(Math.min(0.18, fadeDuration));
     }
 
     actor.activeAction = nextAction;
     actor.activeClipName = clipKey;
   }
 
-  function applyShot(compiledShot, snap = false) {
+  function applyShot(compiledShot, snap = true) {
     const activeIds = new Set();
     for (const placement of compiledShot.actors || []) {
       const actor = actors.get(placement.actorId);
@@ -421,14 +449,17 @@ export function createActorDirector({ THREE, scene }) {
       actor.holder.visible = true;
       actor.targetPos.set(placement.position[0], 0, placement.position[2]);
       actor.targetRotY = placement.rotationY;
+      actor.facing = placement.facing || 'camera';
+      actor.partnerPos = placement.partnerPosition || null;
       actor.expression = placement.expression || 'neutral';
       actor.overlay = placement.overlay || actor.overlay;
 
+      // Always snap on cut boundaries so actors never slide across the floor after a cut
       if (snap) {
         actor.holder.position.copy(actor.targetPos);
         actor.holder.rotation.y = actor.targetRotY;
       }
-      playClip(actor, placement.motionClip || 'idle', snap ? 0.12 : 0.28);
+      playClip(actor, placement.motionClip || 'idle', snap ? 0.16 : 0.28);
     }
 
     for (const actor of actors.values()) {
@@ -439,36 +470,99 @@ export function createActorDirector({ THREE, scene }) {
     }
   }
 
-  function applyVrmOverlay(actor, dt, elapsed, cameraPos, speakerId, vowels) {
+  function undoVrmOverlays(actor) {
+    if (actor.kind !== 'vrm' || !actor.vrm || !actor.overlayDeltas) return;
+    for (const [boneName, deltaQ] of actor.overlayDeltas.entries()) {
+      const node = actor.vrm.humanoid?.getNormalizedBoneNode(boneName);
+      if (node) {
+        tmpQuat.copy(deltaQ).invert();
+        node.quaternion.multiply(tmpQuat);
+      }
+      deltaQ.identity();
+    }
+  }
+
+  function applyBoneOverlay(actor, boneName, rx, ry, rz) {
+    const node = actor.vrm.humanoid?.getNormalizedBoneNode(boneName);
+    const deltaQ = actor.overlayDeltas.get(boneName);
+    if (!node || !deltaQ) return;
+    tmpEuler.set(rx, ry, rz, 'YXZ');
+    deltaQ.setFromEuler(tmpEuler);
+    node.quaternion.multiply(deltaQ);
+  }
+
+  function applyVrmOverlay(actor, dt, elapsed, cameraPos, speakerId, vowels, speechEnergy) {
     const vrm = actor.vrm;
     const isSpeaking = speakerId === actor.id;
+    const targetSpeech = isSpeaking ? speechEnergy : 0;
+    actor.smoothSpeech = THREE.MathUtils.damp(actor.smoothSpeech, targetSpeech, 12, dt);
+    const sp = actor.smoothSpeech;
+    const style = actor.actingStyle;
 
-    // 1. Subtle breathing & head lookAt applied AFTER mixer.update(dt) via quaternion multiply.
-    // Saved in lastHeadOverlayQ / lastChestOverlayQ and undone before the next frame's mixer.update()
-    // so rotation can NEVER accumulate across frames.
-    const head = vrm.humanoid?.getNormalizedBoneNode('head');
-    actor.lastHeadOverlayQ.identity();
-    if (head && actor.overlay.lookAt && cameraPos) {
-      const dx = cameraPos.x - actor.holder.position.x;
-      const dz = Math.max(0.5, cameraPos.z - actor.holder.position.z);
+    // 1. Partner-aware or Camera-aware head lookAt + vocal-peak head nod/tilt
+    if (actor.overlay.lookAt) {
+      let targetX = cameraPos ? cameraPos.x : 0;
+      let targetY = cameraPos ? cameraPos.y : 1.42;
+      let targetZ = cameraPos ? cameraPos.z : 3.0;
+
+      if (actor.facing === 'partner' && actor.partnerPos) {
+        targetX = actor.partnerPos[0];
+        targetY = actor.partnerPos[1];
+        targetZ = actor.partnerPos[2] + 0.65;
+      }
+
+      const dx = targetX - actor.holder.position.x;
+      const dz = Math.max(0.45, targetZ - actor.holder.position.z);
       const desiredYaw = THREE.MathUtils.clamp(Math.atan2(dx, dz) - actor.holder.rotation.y, -0.42, 0.42);
-      const desiredPitch = THREE.MathUtils.clamp((cameraPos.y - 1.42) * 0.18, -0.22, 0.22);
+      const desiredPitch = THREE.MathUtils.clamp((targetY - 1.42) * 0.16, -0.22, 0.22);
       actor.smoothHeadYaw = THREE.MathUtils.damp(actor.smoothHeadYaw, desiredYaw, 7.5, dt);
       actor.smoothHeadPitch = THREE.MathUtils.damp(actor.smoothHeadPitch, desiredPitch, 7.5, dt);
-      tmpEuler.set(actor.smoothHeadPitch * 0.45, actor.smoothHeadYaw * 0.55, 0, 'YXZ');
-      actor.lastHeadOverlayQ.setFromEuler(tmpEuler);
-      head.quaternion.multiply(actor.lastHeadOverlayQ);
+
+      const vocalNod = sp * (0.09 * Math.sin(elapsed * 8.5) + 0.04);
+      const vocalTilt = sp * 0.06 * Math.sin(elapsed * 4.2);
+      applyBoneOverlay(
+        actor,
+        'head',
+        actor.smoothHeadPitch * 0.45 + vocalNod,
+        actor.smoothHeadYaw * 0.55,
+        vocalTilt
+      );
     }
 
-    const chest = vrm.humanoid?.getNormalizedBoneNode('upperChest') || vrm.humanoid?.getNormalizedBoneNode('chest');
-    actor.lastChestOverlayQ.identity();
-    if (chest && actor.overlay.breathing) {
-      tmpEuler.set(Math.sin(elapsed * 2.4) * 0.018, 0, 0, 'YXZ');
-      actor.lastChestOverlayQ.setFromEuler(tmpEuler);
-      chest.quaternion.multiply(actor.lastChestOverlayQ);
+    // 2. Breathing + vocal-stress upper chest emphasis
+    const chestName = vrm.humanoid?.getNormalizedBoneNode('upperChest') ? 'upperChest' : 'chest';
+    if (actor.overlay.breathing) {
+      const breathPitch = Math.sin(elapsed * 2.3) * 0.018 + sp * 0.045 * Math.sin(elapsed * 6.5);
+      const twistYaw = sp * 0.04 * Math.sin(elapsed * 3.1);
+      applyBoneOverlay(actor, chestName, breathPitch, twistYaw, 0);
     }
 
-    // 2. Zero out Fcl_ALL_* bundled presets so mouth NEVER gets locked open
+    // 3. Intent-specific conversational arm/forearm additive acting synced to speech energy
+    const beat = Math.sin(elapsed * 5.2);
+    const beat2 = Math.cos(elapsed * 3.9);
+    if (style === 'confident') {
+      const lift = 0.08 + sp * 0.22;
+      applyBoneOverlay(actor, 'rightUpperArm', -lift * 0.6, 0, -0.06 - sp * 0.12 * beat);
+      applyBoneOverlay(actor, 'rightLowerArm', 0, 0.18 + sp * 0.24 * Math.abs(beat), 0);
+      applyBoneOverlay(actor, 'leftUpperArm', -0.04 - sp * 0.08, 0, 0.04);
+    } else if (style === 'emphatic') {
+      const chop = sp * 0.28 * beat;
+      applyBoneOverlay(actor, 'rightUpperArm', -0.14 - sp * 0.18, 0.08, -0.1 + chop * 0.4);
+      applyBoneOverlay(actor, 'rightLowerArm', 0, 0.26 + Math.abs(chop) * 0.5, 0);
+      applyBoneOverlay(actor, 'leftUpperArm', -0.1 - sp * 0.14, -0.08, 0.08 - chop * 0.3);
+      applyBoneOverlay(actor, 'leftLowerArm', 0, -0.22 - Math.abs(chop) * 0.35, 0);
+    } else if (style === 'shocked') {
+      const recoil = 0.18 + sp * 0.14 * Math.abs(beat2);
+      applyBoneOverlay(actor, 'leftUpperArm', -recoil, 0.12, 0.16);
+      applyBoneOverlay(actor, 'rightUpperArm', -recoil, -0.12, -0.16);
+      applyBoneOverlay(actor, 'leftLowerArm', 0, -0.35, 0);
+      applyBoneOverlay(actor, 'rightLowerArm', 0, 0.35, 0);
+    } else if (style === 'sad') {
+      applyBoneOverlay(actor, 'leftUpperArm', 0.05, 0, -0.05);
+      applyBoneOverlay(actor, 'rightUpperArm', 0.05, 0, 0.05);
+    }
+
+    // 4. Zero out Fcl_ALL_* bundled presets so mouth NEVER gets locked open
     const em = vrm.expressionManager;
     if (em) {
       em.setValue('happy', 0);
@@ -477,7 +571,6 @@ export function createActorDirector({ THREE, scene }) {
       em.setValue('surprised', 0);
       em.setValue('relaxed', 0);
 
-      // Auto-blink
       if (actor.overlay.autoBlink) {
         actor.blinkTimer -= dt;
         if (actor.blinkTimer <= 0) {
@@ -488,7 +581,6 @@ export function createActorDirector({ THREE, scene }) {
         em.setValue('blink', actor.blinkWeight);
       }
 
-      // 5-vowel lip-sync (sum capped <= 0.72)
       if (actor.overlay.lipsync && isSpeaking && vowels) {
         const rawSum = vowels.aa + vowels.ih + vowels.ou + vowels.ee + vowels.oh;
         const scale = rawSum > 0.72 ? 0.72 / rawSum : 1.0;
@@ -506,18 +598,22 @@ export function createActorDirector({ THREE, scene }) {
       }
     }
 
-    // 3. Update VRM (expressions + springBone physics)
+    // 5. Update VRM (expressions + springBone physics)
     vrm.update(dt);
 
-    // 4. Apply decoupled Fcl_EYE_* / Fcl_BRW_* AFTER vrm.update(dt)
+    // 6. Apply decoupled Fcl_EYE_* / Fcl_BRW_* AFTER vrm.update(dt) + vocal brow micro-lift
     const recipe = VROID_EYE_BROW_RECIPES[actor.expression] || VROID_EYE_BROW_RECIPES.neutral;
+    const vocalBrowBoost = isSpeaking ? sp * 0.18 : 0;
     for (const mesh of actor.faceMeshes) {
       const dict = mesh.morphTargetDictionary;
       const inf = mesh.morphTargetInfluences;
       for (const name of MANAGED_VROID_MORPHS) {
         const idx = dict[name];
         if (idx !== undefined) {
-          const target = recipe[name] || 0;
+          let target = recipe[name] || 0;
+          if (name === 'Fcl_BRW_Surprised' && actor.expression !== 'angry' && actor.expression !== 'sad') {
+            target = Math.min(1, target + vocalBrowBoost);
+          }
           inf[idx] = THREE.MathUtils.damp(inf[idx], target, 10, dt);
         }
       }
@@ -525,11 +621,7 @@ export function createActorDirector({ THREE, scene }) {
   }
 
   function applyGlbOverlay(actor, dt) {
-    const map = {
-      angry: 'Angry',
-      surprised: 'Surprised',
-      sad: 'Sad',
-    };
+    const map = { angry: 'Angry', surprised: 'Surprised', sad: 'Sad' };
     const activeMorph = map[actor.expression] || null;
     for (const mesh of actor.morphMeshes) {
       const dict = mesh.morphTargetDictionary;
@@ -543,37 +635,20 @@ export function createActorDirector({ THREE, scene }) {
     }
   }
 
-  function update(dt, elapsed, { cameraPos, speakerId, vowels }) {
+  function update(dt, elapsed, { cameraPos, speakerId, vowels, speechEnergy = 0 }) {
     const safeDt = Math.min(0.05, Math.max(0.0001, dt));
     for (const actor of actors.values()) {
       if (!actor.visible) continue;
 
-      // Smooth stage slot placement
-      actor.holder.position.x = THREE.MathUtils.damp(actor.holder.position.x, actor.targetPos.x, 8, safeDt);
-      actor.holder.position.z = THREE.MathUtils.damp(actor.holder.position.z, actor.targetPos.z, 8, safeDt);
-      actor.holder.rotation.y = THREE.MathUtils.damp(actor.holder.rotation.y, actor.targetRotY, 8, safeDt);
-
-      // Undo previous frame's procedural bone overlays before mixer.update(dt)
-      // so bones without active tracks can never accumulate rotation.
-      if (actor.kind === 'vrm' && actor.vrm) {
-        const head = actor.vrm.humanoid?.getNormalizedBoneNode('head');
-        if (head && actor.lastHeadOverlayQ) {
-          tmpQuat.copy(actor.lastHeadOverlayQ).invert();
-          head.quaternion.multiply(tmpQuat);
-        }
-        const chest = actor.vrm.humanoid?.getNormalizedBoneNode('upperChest') || actor.vrm.humanoid?.getNormalizedBoneNode('chest');
-        if (chest && actor.lastChestOverlayQ) {
-          tmpQuat.copy(actor.lastChestOverlayQ).invert();
-          chest.quaternion.multiply(tmpQuat);
-        }
-      }
+      // Undo previous frame's bone overlays before mixer.update(dt)
+      undoVrmOverlays(actor);
 
       // Step 1: Base AnimationMixer update
       actor.mixer.update(safeDt);
 
-      // Step 2: Procedural overlay strictly AFTER mixer.update(dt)
+      // Step 2: Accumulation-proof procedural acting overlay strictly AFTER mixer.update(dt)
       if (actor.kind === 'vrm' && actor.vrm) {
-        applyVrmOverlay(actor, safeDt, elapsed, cameraPos, speakerId, vowels);
+        applyVrmOverlay(actor, safeDt, elapsed, cameraPos, speakerId, vowels, speechEnergy);
       } else {
         applyGlbOverlay(actor, safeDt);
       }
@@ -589,7 +664,6 @@ export function createActorDirector({ THREE, scene }) {
   function disposeActor(id) {
     const actor = actors.get(id);
     if (!actor) return;
-    // threejs-animation required cleanup order
     actor.mixer.stopAllAction();
     actor.mixer.uncacheRoot(actor.root);
     scene.remove(actor.holder);

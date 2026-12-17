@@ -10,12 +10,12 @@
  * - `caption-overlay.js` : Shorts safe-zone 2D caption renderer
  */
 
-import { validateStoryManifest, VALID_MOODS } from '../pipeline/story-schema.js?v=20261217-25';
-import { compileStoryTimeline, evaluateCameraAt, STAGE_SLOTS } from '../pipeline/shot-compiler.js?v=20261217-25';
-import { createMoodStage, MOOD_PRESETS } from '../pipeline/mood-lighting.js?v=20261217-25';
-import { createPostFX } from '../pipeline/postfx.js?v=20261217-25';
-import { createActorDirector } from '../pipeline/actor-director.js?v=20261217-25';
-import { createCaptionOverlay } from '../pipeline/caption-overlay.js?v=20261217-25';
+import { validateStoryManifest, VALID_MOODS } from '../pipeline/story-schema.js?v=20261218-01';
+import { compileStoryTimeline, evaluateCameraAt, STAGE_SLOTS } from '../pipeline/shot-compiler.js?v=20261218-01';
+import { createMoodStage, MOOD_PRESETS } from '../pipeline/mood-lighting.js?v=20261218-01';
+import { createPostFX } from '../pipeline/postfx.js?v=20261218-01';
+import { createActorDirector } from '../pipeline/actor-director.js?v=20261218-01';
+import { createCaptionOverlay } from '../pipeline/caption-overlay.js?v=20261218-01';
 
 const EPISODES = [
   { id: 'demo-02', label: 'EP.2 월요일 지각 (Night Neon)', url: './assets/stories/demo-02/story.json' },
@@ -320,9 +320,15 @@ export function create({ THREE, renderer, width, height, onStatus, onAudioStatus
   });
   drawer.appendChild(epRow);
 
-  // Cut jump row
+  // Dip-to-black transition overlay (driven by evaluateCameraAt.fadeAlpha)
+  const fadeOverlay = document.createElement('div');
+  fadeOverlay.style.cssText =
+    'position:absolute;inset:0;background:#020617;pointer-events:none;z-index:7;opacity:0;';
+  phoneFrame.appendChild(fadeOverlay);
+
+  // Cut jump row (3 cols -> fits 6 cuts cleanly in 2 rows)
   const cutRow = document.createElement('div');
-  cutRow.style.cssText = 'display:grid;grid-template-columns:repeat(4,1fr);gap:4px;';
+  cutRow.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:4px;';
   drawer.appendChild(cutRow);
 
   // Mood selector row
@@ -508,7 +514,7 @@ export function create({ THREE, renderer, width, height, onStatus, onAudioStatus
     });
 
     onStatus?.(`${ep.label} 로딩 중...`);
-    const resp = await fetch(`${ep.url}?v=20261217-22`);
+    const resp = await fetch(`${ep.url}?v=20261218-01`);
     const raw = await resp.json();
     const check = validateStoryManifest(raw);
     if (!check.ok) {
@@ -612,20 +618,22 @@ export function create({ THREE, renderer, width, height, onStatus, onAudioStatus
 
       const shotIdx = findShotIndex(clampedT);
       if (shotIdx !== activeShotIndex && shotIdx >= 0) {
-        activateShot(shotIdx, false);
+        // Snap actor slot placement on cut boundary (zero visible floor sliding after cuts)
+        activateShot(shotIdx, true);
       }
 
       const shot = timeline.compiledShots[activeShotIndex];
       if (!shot) return;
       const localT = Math.max(0, clampedT - shot.start);
 
-      // Deterministic camera from SHOT_GRAMMAR
+      // Deterministic camera from SHOT_GRAMMAR (180-degree eyeline + handheld breathing + whip/fade)
       const cam = evaluateCameraAt(shot, localT);
       camera.position.set(cam.pos[0], cam.pos[1], cam.pos[2]);
       camera.fov = cam.fov;
       camera.updateProjectionMatrix();
       camera.lookAt(cam.lookAt[0], cam.lookAt[1], cam.lookAt[2]);
       if (cam.roll) camera.rotation.z += cam.roll;
+      fadeOverlay.style.opacity = cam.fadeAlpha > 0.005 ? String(cam.fadeAlpha.toFixed(3)) : '0';
 
       // Trigger procedural SFX
       for (const sfx of shot.sfx || []) {
@@ -639,15 +647,17 @@ export function create({ THREE, renderer, width, height, onStatus, onAudioStatus
         }
       }
 
-      // Sync voice & sample 5-vowel FFT lip-sync
+      // Sync voice & sample 5-vowel FFT lip-sync + vocal acting energy
       audio.syncTime(isHostPlaying, clampedT);
       const vowels = audio.sampleVowels(clampedT, isHostPlaying);
+      const speechEnergy = Math.min(1, (vowels.aa + vowels.ih + vowels.ou + vowels.ee + vowels.oh) * 1.15);
 
-      // Update AnimationMixers + post-mixer procedural overlays
+      // Update AnimationMixers + accumulation-proof voice-driven acting overlays
       director.update(dt, clampedT, {
         cameraPos: camera.position,
         speakerId: shot.dialogue?.actorId || null,
         vowels,
+        speechEnergy,
       });
 
       // Render 2D Shorts caption overlay
@@ -716,6 +726,7 @@ export function create({ THREE, renderer, width, height, onStatus, onAudioStatus
       postfx.dispose();
       captions.dispose();
       ghostImg.remove();
+      fadeOverlay.remove();
       hudWrap.remove();
       modal.remove();
     },
